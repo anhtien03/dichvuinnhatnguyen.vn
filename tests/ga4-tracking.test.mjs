@@ -44,7 +44,7 @@ test('Banner zero-flicker, compact products, and valid category links are enforc
   const apiJs = readFileSync('src/services/api.js', 'utf8')
 
   assert.match(heroVue, /getCachedPublicSync\('\/banners'\)/)
-  assert.match(heroVue, /v-if="sub1Banner\?\.image_url \|\| bannersFailed"/)
+  assert.match(heroVue, /v-if="sub1Banner\?\.image_url \|\| bannersLoaded"/)
   assert.doesNotMatch(heroVue, /bao-bi-tui-giay|lich-so-tay/)
   assert.doesNotMatch(gridVue, /bao-bi-tui-giay|lich-so-tay/)
   assert.match(productsVue, /api\.getProducts\(\{\s*compact:\s*1\s*\}\)/)

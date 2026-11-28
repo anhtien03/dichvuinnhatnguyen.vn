@@ -75,7 +75,7 @@
             class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
-              v-if="sub1Banner?.image_url || bannersFailed"
+              v-if="sub1Banner?.image_url || bannersLoaded"
               :src="sub1Banner?.image_url || '/sub-banner-in-nhanh.jpg'"
               :alt="sub1Banner?.title || 'Banner In Nhanh KTS'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
@@ -88,7 +88,7 @@
             class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
-              v-if="sub2Banner?.image_url || bannersFailed"
+              v-if="sub2Banner?.image_url || bannersLoaded"
               :src="sub2Banner?.image_url || '/sub-banner-tem-nhan.jpg'"
               :alt="sub2Banner?.title || 'Banner Tem Nhãn Decal'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
@@ -193,7 +193,7 @@ const searchKeyword = ref('')
 const cachedBanners = getCachedPublicSync('/banners')?.data || []
 const cachedProducts = getCachedPublicSync('/products', { compact: 1 })?.data || []
 const activeBanners = ref(cachedBanners)
-const bannersFailed = ref(false)
+const bannersLoaded = ref(cachedBanners.length > 0)
 const loadedProducts = ref(cachedProducts)
 const hoveredCategoryId = ref(null)
 let flyoutTimeout = null
@@ -203,11 +203,10 @@ async function loadBanners() {
   try {
     const res = await api.getBanners()
     activeBanners.value = Array.isArray(res?.data) ? res.data : []
-    bannersFailed.value = false
   } catch (err) {
-    if (activeBanners.value.length === 0) {
-      bannersFailed.value = true
-    }
+    // Graceful fallback after load completes
+  } finally {
+    bannersLoaded.value = true
   }
 }
 
