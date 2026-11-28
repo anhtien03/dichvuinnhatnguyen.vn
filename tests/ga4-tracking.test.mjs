@@ -53,4 +53,6 @@ test('Banner zero-flicker, compact products, and valid category links are enforc
   assert.match(apiJs, /nav\.type === 'reload'/)
   assert.ok(readFileSync('src/views/ProductDetailView.vue', 'utf8').includes("'<$1h2'"))
   assert.ok(readFileSync('src/views/PostDetailView.vue', 'utf8').includes("'<$1h2'"))
+  const fallbackCats = readFileSync('src/data/categories.js', 'utf8')
+  assert.doesNotMatch(fallbackCats, /bao-bi-tui-giay|lich-so-tay|unsplash\.com/i)
 })

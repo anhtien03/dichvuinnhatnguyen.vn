@@ -290,6 +290,49 @@ class SeoSnapshotLifecycleV2Test extends TestCase
         $this->assertStringNotContainsString('/san-pham/bib-chay-bo', $html);
     }
 
+    public function test_legacy_cat_query_and_legacy_category_slugs_redirect_301_without_breaking_search(): void
+    {
+        config(['seo.snapshots' => false]);
+        Category::create(['name' => 'Hộp Giấy & Túi Giấy', 'slug' => 'hop-giay-tui-giay', 'is_active' => true]);
+        Category::create(['name' => 'Sự Kiện & Triển Lãm', 'slug' => 'su-kien-trien-lam', 'is_active' => true]);
+        Category::create(['name' => 'Tem Nhãn & Decal', 'slug' => 'tem-nhan-decal', 'is_active' => true]);
+        Category::create(['name' => 'Lịch & Quà Tặng', 'slug' => 'lich-qua-tang', 'is_active' => true]);
+
+        $this->get('/san-pham?cat=bao-bi-tui-giay')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay');
+
+        $this->get('/san-pham?cat=su-kien-trien-lam')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/su-kien-trien-lam');
+
+        $this->get('/san-pham?cat=tem-nhan-decal')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/tem-nhan-decal');
+
+        $this->get('/san-pham?cat=all')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/san-pham');
+
+        $this->get('/danh-muc/bao-bi-tui-giay')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay');
+
+        $this->get('/danh-muc/lich-so-tay')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/lich-qua-tang');
+
+        $this->get('/san-pham?cat=khong-ton-tai-404')->assertStatus(404);
+
+        $searchHtml = $this->get('/san-pham?q=decal')->assertStatus(200)->getContent();
+        $this->assertStringContainsString('<meta name="robots" content="noindex, follow">', $searchHtml);
+        $this->assertStringContainsString('<link rel="canonical" href="https://dichvuinnhatnguyen.vn/san-pham">', $searchHtml);
+
+        $targetHtml = $this->get('/danh-muc/hop-giay-tui-giay')->assertStatus(200)->getContent();
+        $this->assertStringContainsString('<link rel="canonical" href="https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay">', $targetHtml);
+        $this->assertStringContainsString('<meta name="robots" content="index, follow">', $targetHtml);
+    }
+
     public function test_public_settings_excludes_service_account_json_and_update_succeeds_without_error(): void
     {
         SiteSetting::create(['key' => 'site_name', 'value' => 'In Ấn Nhật Nguyên']);

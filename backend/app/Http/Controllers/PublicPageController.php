@@ -9,18 +9,46 @@ use Illuminate\Http\Request;
 
 class PublicPageController extends Controller
 {
+    public const LEGACY_CATEGORY_MAP = [
+        'bao-bi-tui-giay' => 'hop-giay-tui-giay',
+        'lich-so-tay' => 'lich-qua-tang',
+    ];
+
     public function __invoke(Request $request)
     {
         $path = trim($request->path(), '/');
         $static = ['', 'san-pham', 'tin-tuc', 'gioi-thieu', 'lien-he', 'yeu-cau-bao-gia'];
         $record = null;
         $exists = in_array($path, $static, true);
+
+        // 301 redirect legacy /san-pham?cat=... (without search query ?q=) to canonical /danh-muc/{slug}
+        if ($path === 'san-pham' && $request->has('cat') && !$request->filled('q')) {
+            $rawCat = trim((string) $request->query('cat', ''));
+            if ($rawCat === '' || $rawCat === 'all') {
+                return redirect('https://dichvuinnhatnguyen.vn/san-pham', 301)
+                    ->header('Cache-Control', 'no-store');
+            }
+            $targetSlug = self::LEGACY_CATEGORY_MAP[$rawCat] ?? $rawCat;
+            if (Category::where('slug', $targetSlug)->where('is_active', true)->exists()) {
+                return redirect('https://dichvuinnhatnguyen.vn/danh-muc/' . rawurlencode($targetSlug), 301)
+                    ->header('Cache-Control', 'no-store');
+            }
+            $exists = false;
+        }
+
         if (preg_match('~^(san-pham|danh-muc|tin-tuc)/([^/]+)$~u', $path, $parts)) {
             $record = match ($parts[1]) {
                 'san-pham' => Product::where('slug', $parts[2])->where('is_active', true)->first(),
                 'danh-muc' => Category::where('slug', $parts[2])->where('is_active', true)->first(),
                 'tin-tuc' => Post::where('slug', $parts[2])->where('is_published', true)->first(),
             };
+            if ($parts[1] === 'danh-muc' && $record === null && isset(self::LEGACY_CATEGORY_MAP[$parts[2]])) {
+                $targetSlug = self::LEGACY_CATEGORY_MAP[$parts[2]];
+                if (Category::where('slug', $targetSlug)->where('is_active', true)->exists()) {
+                    return redirect('https://dichvuinnhatnguyen.vn/danh-muc/' . rawurlencode($targetSlug), 301)
+                        ->header('Cache-Control', 'no-store');
+                }
+            }
             $exists = $record !== null;
         }
         $admin = $path === 'he-thong-admin' || str_starts_with($path, 'he-thong-admin/');
@@ -75,7 +103,9 @@ class PublicPageController extends Controller
                 $canonical = $customCanonical;
             }
         }
-        $robots = $admin ? 'noindex, nofollow' : ((!$exists || ($path === 'yeu-cau-bao-gia' && $request->has('product'))) ? 'noindex, follow' : 'index, follow');
+        $hasFilterQuery = ($path === 'yeu-cau-bao-gia' && $request->has('product'))
+            || ($path === 'san-pham' && ($request->has('q') || $request->has('page') || $request->has('cat')));
+        $robots = $admin ? 'noindex, nofollow' : ((!$exists || $hasFilterQuery) ? 'noindex, follow' : 'index, follow');
         $html = preg_replace_callback('~<title>.*?</title>~is', fn () => '<title>'.e($title).'</title>', $html, 1);
         $html = preg_replace_callback('~<meta\\s+name="description"[^>]*>~i', fn () => '<meta name="description" content="'.e($description).'">', $html, 1);
         $head = '<link rel="canonical" href="'.e($canonical).'"><meta name="robots" content="'.e($robots).'">';

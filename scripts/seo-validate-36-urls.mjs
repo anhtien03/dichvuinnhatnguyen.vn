@@ -167,6 +167,18 @@ try {
     if (r.status !== 200) brokenInternalLinks.push({ linkPath, status: r.status });
   }
 
+  const legacyRedirectChecks = {};
+  for (const [fromPath, expectedLoc] of [
+    ['/san-pham?cat=bao-bi-tui-giay', 'https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay'],
+    ['/san-pham?cat=su-kien-trien-lam', 'https://dichvuinnhatnguyen.vn/danh-muc/su-kien-trien-lam'],
+    ['/san-pham?cat=tem-nhan-decal', 'https://dichvuinnhatnguyen.vn/danh-muc/tem-nhan-decal'],
+    ['/danh-muc/bao-bi-tui-giay', 'https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay'],
+    ['/danh-muc/lich-so-tay', 'https://dichvuinnhatnguyen.vn/danh-muc/lich-qua-tang'],
+  ]) {
+    const r = await fetch(baseUrl + fromPath, { redirect: 'manual' });
+    legacyRedirectChecks[fromPath] = { status: r.status, location: r.headers.get('location'), ok: r.status === 301 && r.headers.get('location') === expectedLoc };
+  }
+
   const extraChecks = {
     notFound404: (await fetch(baseUrl + '/san-pham/khong-ton-tai-seo-test')).status,
     quoteQueryRobots: (await (await fetch(baseUrl + '/yeu-cau-bao-gia?product=in-name-card')).text()).match(/<meta\s+name="robots"\s+content="([^"]*)"/i)?.[1],
@@ -175,6 +187,7 @@ try {
     llmsStatus: (await fetch(baseUrl + '/llms.txt')).status,
     checkedInternalLinksCount: contentInternalLinks.size,
     brokenInternalLinks,
+    legacyRedirectChecks,
   };
 
   const dupTitles = [...titleCounts.entries()].filter(([, c]) => c > 1).map(([t]) => t);

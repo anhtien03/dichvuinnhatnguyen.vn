@@ -685,9 +685,19 @@ const products = ref(initCachedProds.length ? initCachedProds : [...fallbackProd
 const categories = ref(initCachedCats)
 const isLoading = ref(initCachedProds.length === 0)
 
+const LEGACY_CATEGORY_MAP = {
+  'bao-bi-tui-giay': 'hop-giay-tui-giay',
+  'lich-so-tay': 'lich-qua-tang'
+}
+
+function normalizeCategorySlug(slug) {
+  return LEGACY_CATEGORY_MAP[slug] || slug
+}
+
 // Read both params and query for seamless compatibility
 function getInitialCategory() {
-  return route.params.categorySlug || route.query.cat || 'all'
+  const raw = route.params.categorySlug || route.query.cat || 'all'
+  return normalizeCategorySlug(raw)
 }
 
 const activeCategory = ref(getInitialCategory())
@@ -775,13 +785,24 @@ function applyCategorySEO() {
 watch(
   () => [route.params.categorySlug, route.query.cat, route.query.q],
   ([newParamsSlug, newQueryCat, newQueryQ]) => {
-    activeCategory.value = newParamsSlug || newQueryCat || 'all'
+    const rawCat = newParamsSlug || newQueryCat || 'all'
+    const normalized = normalizeCategorySlug(rawCat)
+    if ((newQueryCat && !newQueryQ) || (newParamsSlug && normalized !== newParamsSlug)) {
+      if (normalized === 'all') {
+        router.replace('/san-pham')
+      } else {
+        router.replace(`/danh-muc/${normalized}`)
+      }
+      return
+    }
+    activeCategory.value = normalized
     if (newQueryQ !== undefined) {
       searchKeyword.value = newQueryQ || ''
     }
     isCategoryDescExpanded.value = false
     applyCategorySEO()
-  }
+  },
+  { immediate: true }
 )
 
 const currentCategory = computed(() => {
