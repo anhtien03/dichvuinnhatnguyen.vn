@@ -140,13 +140,41 @@ try {
     rows.push({ path, status: res.status, title, titleLen: title.length, descLen: desc.length, canonicalOk: canonical === loc, robots });
   }
 
-  // 5. Verify extra edge URLs (404, noindex query, noindex admin, og-banner, llms.txt)
+  // 5. Verify internal links in llms.txt & DB descriptions/content + extra edge URLs
+  const fs = await import('node:fs/promises');
+  const llmsText = await fs.readFile(join(root, 'public/llms.txt'), 'utf8');
+  const llmsUrls = [...llmsText.matchAll(/https:\/\/dichvuinnhatnguyen\.vn(\/[^\s)>\]]*)/g)].map((m) => m[1] || '/');
+  const contentInternalLinks = new Set(llmsUrls);
+  for (const p of catsRes.data || []) {
+    for (const m of String(p.description || '').matchAll(/href=["'](\/[^"'#?]+|https:\/\/dichvuinnhatnguyen\.vn\/[^"'#?]+)["']/gi)) {
+      contentInternalLinks.add(m[1].replace('https://dichvuinnhatnguyen.vn', '') || '/');
+    }
+  }
+  for (const p of prodsRes.data || []) {
+    for (const m of String(p.description || '').matchAll(/href=["'](\/[^"'#?]+|https:\/\/dichvuinnhatnguyen\.vn\/[^"'#?]+)["']/gi)) {
+      contentInternalLinks.add(m[1].replace('https://dichvuinnhatnguyen.vn', '') || '/');
+    }
+  }
+  for (const p of postsRes.data || []) {
+    for (const m of String(p.content || '').matchAll(/href=["'](\/[^"'#?]+|https:\/\/dichvuinnhatnguyen\.vn\/[^"'#?]+)["']/gi)) {
+      contentInternalLinks.add(m[1].replace('https://dichvuinnhatnguyen.vn', '') || '/');
+    }
+  }
+  const brokenInternalLinks = [];
+  for (const linkPath of contentInternalLinks) {
+    if (linkPath.startsWith('/storage/') || linkPath.startsWith('/api/')) continue;
+    const r = await fetch(baseUrl + linkPath);
+    if (r.status !== 200) brokenInternalLinks.push({ linkPath, status: r.status });
+  }
+
   const extraChecks = {
     notFound404: (await fetch(baseUrl + '/san-pham/khong-ton-tai-seo-test')).status,
     quoteQueryRobots: (await (await fetch(baseUrl + '/yeu-cau-bao-gia?product=in-name-card')).text()).match(/<meta\s+name="robots"\s+content="([^"]*)"/i)?.[1],
     adminRobots: (await (await fetch(baseUrl + '/he-thong-admin/login')).text()).match(/<meta\s+name="robots"\s+content="([^"]*)"/i)?.[1],
     ogBannerStatus: (await fetch(baseUrl + '/og-banner.jpg')).status,
     llmsStatus: (await fetch(baseUrl + '/llms.txt')).status,
+    checkedInternalLinksCount: contentInternalLinks.size,
+    brokenInternalLinks,
   };
 
   const dupTitles = [...titleCounts.entries()].filter(([, c]) => c > 1).map(([t]) => t);

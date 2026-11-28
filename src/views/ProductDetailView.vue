@@ -857,8 +857,9 @@ const formattedDescription = computed(() => {
 function applyProductSEO(prod) {
   if (!prod) return
   const plainDesc = stripHtml(prod.description)
-  const canonicalProductUrl = prod.canonical_url || `https://dichvuinnhatnguyen.vn/san-pham/${prod.slug}`
+  const canonicalProductUrl = `https://dichvuinnhatnguyen.vn/san-pham/${prod.slug}`
   const basePrice = Number(prod.base_price)
+  const minQty = Number(prod.min_quantity) || 1
   const productSchema = {
     '@type': 'Product',
     name: prod.name,
@@ -876,7 +877,14 @@ function applyProductSEO(prod) {
         priceCurrency: 'VND',
         price: basePrice,
         availability: 'https://schema.org/InStock',
-        url: canonicalProductUrl
+        url: canonicalProductUrl,
+        ...(minQty > 1 ? {
+          eligibleQuantity: {
+            '@type': 'QuantitativeValue',
+            minValue: minQty,
+            unitText: prod.unit || 'cái'
+          }
+        } : {})
       }
     } : {})
   }

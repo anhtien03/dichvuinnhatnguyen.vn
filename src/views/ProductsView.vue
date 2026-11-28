@@ -732,7 +732,7 @@ function applyCategorySEO() {
 
   const cat = currentCategory.value
   if (cat) {
-    const categoryUrl = cat.canonical_url || `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`
+    const categoryUrl = `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`
     setMetaTags({
       title: cat.meta_title || `${cat.name} - Giá Gốc Trực Tiếp Tại Xưởng TPHCM | Nhật Nguyên`,
       description: cat.meta_description || cat.description || `Xưởng in Nhật Nguyên chuyên sản xuất ${cat.name} chất lượng cao, công nghệ in hiện đại, giá xưởng trực tiếp không qua trung gian.`,
