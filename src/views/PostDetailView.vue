@@ -825,7 +825,7 @@ const parsedData = computed(() => {
   return { html: finalHtml, toc: items }
 })
 
-const renderedContent = computed(() => parsedData.value.html)
+const renderedContent = computed(() => String(parsedData.value.html || '').replace(/<(\/?)h1\b/gi, '<$1h2'))
 const tocItems = computed(() => parsedData.value.toc)
 
 function scrollToSection(id) {

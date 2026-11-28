@@ -846,7 +846,7 @@ const formattedDescription = computed(() => {
   }
   const str = String(raw).trim()
   if (/<[a-z][\s\S]*>/i.test(str)) {
-    return str
+    return str.replace(/<(\/?)h1\b/gi, '<$1h2')
   }
   return str
     .split(/\n{2,}/)
