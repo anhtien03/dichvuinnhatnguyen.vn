@@ -1,18 +1,9 @@
-export const categories = [
-  {
-    id: 'in-the-danh-thiep',
-    slug: 'in-the-danh-thiep',
-    name: 'In thẻ & danh thiếp',
-    description: 'Namecard, danh thiếp chuẩn, thẻ nhựa PVC, thẻ VIP sắc nét lấy nhanh tại xưởng.',
-    icon: 'CreditCard',
-    badge: 'In nhanh',
-    image: '/logo.png'
-  },
+﻿export const categories = [
   {
     id: 'an-pham-van-phong',
     slug: 'an-pham-van-phong',
     name: 'Ấn Phẩm Văn Phòng',
-    description: 'Bao thư, tiêu đề thư, bìa kẹp file hồ sơ chuyên nghiệp chuẩn nhận diện thương hiệu.',
+    description: 'Namecard, bao thư, tiêu đề thư, kẹp file hồ sơ chuyên nghiệp chuẩn nhận diện thương hiệu.',
     icon: 'Briefcase',
     badge: 'In nhanh',
     image: '/logo.png'
@@ -30,16 +21,16 @@ export const categories = [
     id: 'tem-nhan-decal',
     slug: 'tem-nhan-decal',
     name: 'Tem Nhãn & Decal',
-    description: 'Decal giấy, decal lưới, decal khổ lớn, nhãn dán bế khuôn theo yêu cầu.',
+    description: 'Decal giấy, decal nhựa chống nước, tem bảo hành bể, tem xi bạc bế khuôn theo yêu cầu.',
     icon: 'Tag',
-    badge: 'Giá xưởng',
+    badge: 'Chống nước',
     image: '/logo.png'
   },
   {
     id: 'hop-giay-tui-giay',
     slug: 'hop-giay-tui-giay',
-    name: 'Hộp Giấy & Túi Giấy',
-    description: 'Túi giấy kraft, túi giấy couche/ivory, hộp giấy in offset trực tiếp tại xưởng.',
+    name: 'Bao Bì & Hộp Giấy',
+    description: 'Hộp cứng cao cấp, hộp giấy duplex, túi giấy kraft thân thiện môi trường in offset.',
     icon: 'Package',
     badge: 'Giá xưởng',
     image: '/logo.png'
@@ -48,7 +39,7 @@ export const categories = [
     id: 'su-kien-trien-lam',
     slug: 'su-kien-trien-lam',
     name: 'Sự Kiện & Triển Lãm',
-    description: 'Standee, hashtag cầm tay, vòng tay giấy sự kiện, BIB chạy bộ lấy liền.',
+    description: 'Standee chữ X, standee cuốn nhôm, băng rôn hiflex, backdrop hội nghị lấy liền.',
     icon: 'Flag',
     badge: 'Lấy ngay',
     image: '/logo.png'
@@ -56,8 +47,8 @@ export const categories = [
   {
     id: 'lich-qua-tang',
     slug: 'lich-qua-tang',
-    name: 'Lịch, Bao lì xì & Quà Tặng',
-    description: 'Lịch để bàn, bao lì xì doanh nghiệp thiết kế độc quyền tại xưởng.',
+    name: 'Lịch & Quà Tặng',
+    description: 'Lịch để bàn, lịch bloc, sổ tay bìa da, bao lì xì doanh nghiệp thiết kế độc quyền.',
     icon: 'Calendar',
     badge: 'Quà tặng',
     image: '/logo.png'
