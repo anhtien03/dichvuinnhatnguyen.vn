@@ -36,3 +36,19 @@ test('Product Offer schema and self-canonical rules match displayed fields witho
   assert.match(productVue, /eligibleQuantity:\s*\{/)
   assert.doesNotMatch(productVue, /aggregateRating|reviewRating/i)
 })
+
+test('Banner zero-flicker, compact products, and valid category links are enforced', () => {
+  const heroVue = readFileSync('src/components/home/HeroBanner.vue', 'utf8')
+  const gridVue = readFileSync('src/components/home/CategoryGrid.vue', 'utf8')
+  const productsVue = readFileSync('src/views/ProductsView.vue', 'utf8')
+  const apiJs = readFileSync('src/services/api.js', 'utf8')
+
+  assert.match(heroVue, /getCachedPublicSync\('\/banners'\)/)
+  assert.match(heroVue, /v-if="sub1Banner\?\.image_url \|\| bannersFailed"/)
+  assert.doesNotMatch(heroVue, /bao-bi-tui-giay|lich-so-tay/)
+  assert.doesNotMatch(gridVue, /bao-bi-tui-giay|lich-so-tay/)
+  assert.match(productsVue, /api\.getProducts\(\{\s*compact:\s*1\s*\}\)/)
+  assert.match(productsVue, /getCachedPublicSync\('\/categories'\)/)
+  assert.match(apiJs, /getBuildCacheToken/)
+  assert.match(apiJs, /nav\.type === 'reload'/)
+})

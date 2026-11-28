@@ -7,7 +7,7 @@ export const megaMenuData = [
     title: 'Ấn Phẩm Tết',
     badge: 'Mới',
     badgeColor: 'bg-amber-400 text-slate-950 font-black',
-    slug: 'lich-so-tay',
+    slug: 'lich-qua-tang',
     featured: {
       title: 'BAO LÌ XÌ ÉP KIM ĐỘC QUYỀN',
       subtitle: 'Thiết kế sang trọng, giấy mỹ thuật & ánh kim đón xuân may mắn',
@@ -156,7 +156,7 @@ export const megaMenuData = [
     id: 'bao-bi',
     title: 'Bao Bì',
     badge: '',
-    slug: 'bao-bi-tui-giay',
+    slug: 'hop-giay-tui-giay',
     featured: {
       title: 'HỘP CỨNG & TÚI GIẤY CAO CẤP',
       subtitle: 'Nâng tầm giá trị sản phẩm với kỹ thuật ép kim, cán gân, dập nổi trực tiếp tại xưởng',
@@ -289,7 +289,7 @@ export const megaMenuData = [
     id: 'qua-tang',
     title: 'Quà Tặng',
     badge: '',
-    slug: 'lich-so-tay',
+    slug: 'lich-qua-tang',
     featured: {
       title: 'SỔ TAY BÌA DA & BÚT KÝ KHẮC LOGO',
       subtitle: 'Món quà tri ân tinh tế khẳng định sự chuyên nghiệp và đẳng cấp của doanh nghiệp bạn',

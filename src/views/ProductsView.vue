@@ -658,7 +658,7 @@ import {
 import { products as fallbackProducts } from '../data/products'
 import { categories as fallbackCategories } from '../data/categories'
 import ProductCard from '../components/products/ProductCard.vue'
-import { api } from '../services/api'
+import { api, getCachedPublicSync } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
 import { useQuoteStore } from '../stores/quote'
 
@@ -671,9 +671,19 @@ function selectProductForQuote(productName) {
   quoteStore.setProductQuote({ id: null, name: productName }, {}, 0)
 }
 
-const products = ref([...fallbackProducts])
-const categories = ref([...fallbackCategories])
-const isLoading = ref(true)
+const initCachedCats = getCachedPublicSync('/categories')?.data || []
+const initCachedProds = (getCachedPublicSync('/products', { compact: 1 })?.data || [])
+  .filter(p => p.is_active !== false)
+  .map(p => ({
+    ...p,
+    basePrice: p.base_price,
+    categoryId: p.category?.slug || p.category_id,
+    categoryName: p.category?.name || 'Ấn phẩm in'
+  }))
+
+const products = ref(initCachedProds.length ? initCachedProds : [...fallbackProducts])
+const categories = ref(initCachedCats)
+const isLoading = ref(initCachedProds.length === 0)
 
 // Read both params and query for seamless compatibility
 function getInitialCategory() {
@@ -921,10 +931,12 @@ async function loadData() {
   try {
     const [catRes, prodRes] = await Promise.all([
       api.getCategories().catch(() => null),
-      api.getProducts().catch(() => null)
+      api.getProducts({ compact: 1 }).catch(() => null)
     ])
     if (catRes?.data?.length) {
       categories.value = catRes.data
+    } else if (categories.value.length === 0) {
+      categories.value = [...fallbackCategories]
     }
     if (prodRes?.data && Array.isArray(prodRes.data)) {
       products.value = prodRes.data

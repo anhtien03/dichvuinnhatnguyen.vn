@@ -483,9 +483,9 @@ const bgColors = [
 const linkSuggestions = [
   { label: 'Nhận Báo Giá', link: '/yeu-cau-bao-gia' },
   { label: 'Tất Cả Sản Phẩm', link: '/san-pham' },
-  { label: 'In Hộp Giấy', link: '/danh-muc/bao-bi-tui-giay' },
+  { label: 'In Hộp Giấy', link: '/danh-muc/hop-giay-tui-giay' },
   { label: 'In Tem Nhãn Decal', link: '/danh-muc/tem-nhan-decal' },
-  { label: 'In Túi Giấy', link: '/danh-muc/bao-bi-tui-giay' }
+  { label: 'In Túi Giấy', link: '/danh-muc/hop-giay-tui-giay' }
 ]
 
 const recommendedSizeDetail = computed(() => {

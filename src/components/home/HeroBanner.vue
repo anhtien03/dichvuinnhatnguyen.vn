@@ -75,6 +75,7 @@
             class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
+              v-if="sub1Banner?.image_url || bannersFailed"
               :src="sub1Banner?.image_url || '/sub-banner-in-nhanh.jpg'"
               :alt="sub1Banner?.title || 'Banner In Nhanh KTS'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
@@ -87,6 +88,7 @@
             class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
+              v-if="sub2Banner?.image_url || bannersFailed"
               :src="sub2Banner?.image_url || '/sub-banner-tem-nhan.jpg'"
               :alt="sub2Banner?.title || 'Banner Tem Nhãn Decal'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
@@ -183,13 +185,16 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Layers, Search, ChevronRight, ArrowRight, CheckCircle2, Calculator, Sparkles, PhoneCall } from 'lucide-vue-next'
-import { api } from '../../services/api'
+import { api, getCachedPublicSync } from '../../services/api'
 import { siteSettings } from '../../data/siteSettings'
 
 const router = useRouter()
 const searchKeyword = ref('')
-const activeBanners = ref([])
-const loadedProducts = ref([])
+const cachedBanners = getCachedPublicSync('/banners')?.data || []
+const cachedProducts = getCachedPublicSync('/products', { compact: 1 })?.data || []
+const activeBanners = ref(cachedBanners)
+const bannersFailed = ref(false)
+const loadedProducts = ref(cachedProducts)
 const hoveredCategoryId = ref(null)
 let flyoutTimeout = null
 const primaryHotline = computed(() => siteSettings.hotlines?.[0]?.number || '0359 005 469')
@@ -197,11 +202,12 @@ const primaryHotline = computed(() => siteSettings.hotlines?.[0]?.number || '035
 async function loadBanners() {
   try {
     const res = await api.getBanners()
-    if (res.data && res.data.length > 0) {
-      activeBanners.value = res.data
-    }
+    activeBanners.value = Array.isArray(res?.data) ? res.data : []
+    bannersFailed.value = false
   } catch (err) {
-    // Graceful fallback to static defaults
+    if (activeBanners.value.length === 0) {
+      bannersFailed.value = true
+    }
   }
 }
 
@@ -235,8 +241,8 @@ function handleSearch() {
 }
 
 const menuCategories = [
-  { id: 'hop-giay', name: 'Hộp giấy', icon: '📦', link: '/danh-muc/bao-bi-tui-giay', slugMatch: ['hop', 'hop-giay', 'hop-cung'] },
-  { id: 'tui-giay', name: 'Túi giấy - Paper bags', icon: '🛍️', link: '/danh-muc/bao-bi-tui-giay', slugMatch: ['tui', 'tui-giay'] },
+  { id: 'hop-giay', name: 'Hộp giấy', icon: '📦', link: '/danh-muc/hop-giay-tui-giay', slugMatch: ['hop', 'hop-giay', 'hop-cung'] },
+  { id: 'tui-giay', name: 'Túi giấy - Paper bags', icon: '🛍️', link: '/danh-muc/hop-giay-tui-giay', slugMatch: ['tui', 'tui-giay'] },
   { id: 'nhan-decal', name: 'Nhãn Decal', icon: '🏷️', link: '/danh-muc/tem-nhan-decal', slugMatch: ['decal', 'tem', 'nhan-mac', 'tag'] },
   { id: 'bia-so-mi', name: 'Bìa Sơ Mi (Folder) - Folder', icon: '📁', link: '/danh-muc/an-pham-van-phong', slugMatch: ['folder', 'bia', 'kep-file'] },
   { id: 'to-roi', name: 'Tờ Rơi - Leaflets, Brochures', icon: '📰', link: '/danh-muc/tiep-thi-quang-cao', slugMatch: ['to-roi', 'flyer'] },

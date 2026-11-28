@@ -134,9 +134,32 @@ export async function apiRequest(endpoint, options = {}) {
 const publicCache = new Map()
 const inFlightRequests = new Map()
 let cacheGeneration = 0
-const CACHE_TTL = 90 * 1000 // 90 giây trong RAM
-const SESSION_CACHE_TTL = 5 * 60 * 1000 // 5 phút qua F5
-const SESSION_PREFIX = 'inn_pub_v2:'
+const CACHE_TTL = 30 * 1000 // 30 giây trong RAM
+const SESSION_CACHE_TTL = 5 * 60 * 1000 // 5 phút khi điều hướng SPA
+function getBuildCacheToken() {
+  if (typeof document === 'undefined') return 'v2'
+  const entry = document.querySelector('script[type="module"][src]')?.getAttribute('src') || ''
+  const match = entry.match(/index-([A-Za-z0-9_-]+)\.js/)
+  return match ? match[1] : 'v2'
+}
+const SESSION_PREFIX = `inn_pub_${getBuildCacheToken()}:`
+
+// Trên F5/reload trình duyệt, xóa cache sessionStorage cũ để luôn lấy banner/giá mới nhất từ server
+if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+  try {
+    const nav = performance.getEntriesByType('navigation')?.[0]
+    if (nav && nav.type === 'reload' && typeof sessionStorage !== 'undefined') {
+      const staleKeys = []
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i)
+        if (k && k.startsWith('inn_pub_')) staleKeys.push(k)
+      }
+      staleKeys.forEach(k => sessionStorage.removeItem(k))
+    }
+  } catch {
+    // Ignore
+  }
+}
 
   function buildPublicPath(endpoint, params = {}) {
     const search = new URLSearchParams(params)
