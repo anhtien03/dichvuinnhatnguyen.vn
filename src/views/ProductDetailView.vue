@@ -4,11 +4,11 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <!-- Breadcrumb Skeleton -->
       <div class="flex items-center gap-2 mb-6">
-        <div class="h-3 w-16 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-16 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
         <span class="text-slate-300">/</span>
-        <div class="h-3 w-20 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-20 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
         <span class="text-slate-300">/</span>
-        <div class="h-3 w-28 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-28 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
       </div>
 
       <!-- Main Layout Skeleton -->
@@ -17,16 +17,16 @@
           <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
             <div class="relative aspect-[4/3] rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 border border-slate-100 flex flex-col items-center justify-center p-6 text-center">
               <div class="relative flex items-center justify-center mb-3">
-                <span class="absolute inline-flex h-20 w-20 rounded-full bg-brand-blue/15 animate-ping"></span>
+                <span class="absolute inline-flex h-20 w-20 rounded-full bg-brand-blue/15 motion-safe:animate-ping"></span>
                 <div class="relative w-16 h-16 rounded-2xl bg-white shadow-lg border border-slate-100 flex items-center justify-center p-2.5">
-                  <img src="/logo-icon.png" alt="In Nhật Nguyên" class="w-full h-full object-contain animate-pulse" />
+                  <img src="/logo-icon.png" alt="In Nhật Nguyên" class="w-full h-full object-contain motion-safe:animate-pulse" />
                 </div>
               </div>
               <div class="flex items-center justify-center gap-1.5 mb-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-bounce" style="animation-delay: -0.3s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-pink-500 animate-bounce" style="animation-delay: -0.15s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-bounce" style="animation-delay: 0s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-slate-900 animate-bounce" style="animation-delay: 0.15s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 motion-safe:animate-bounce" style="animation-delay: -0.3s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-pink-500 motion-safe:animate-bounce" style="animation-delay: -0.15s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 motion-safe:animate-bounce" style="animation-delay: 0s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-900 motion-safe:animate-bounce" style="animation-delay: 0.15s;"></span>
               </div>
               <span class="text-xs font-black text-slate-800 tracking-tight block">Xưởng In Nhật Nguyên</span>
               <span class="text-[11px] text-slate-400 block mt-0.5">Đang tải thông số kỹ thuật ấn phẩm...</span>
@@ -36,13 +36,13 @@
 
         <div class="lg:col-span-7 space-y-6">
           <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-3">
-            <div class="h-3 w-24 bg-blue-100 rounded-md animate-pulse"></div>
-            <div class="h-7 w-3/4 bg-slate-200/80 rounded-xl animate-pulse"></div>
-            <div class="h-4 w-full bg-slate-100 rounded-md animate-pulse"></div>
+            <div class="h-3 w-24 bg-blue-100 rounded-md motion-safe:animate-pulse"></div>
+            <div class="h-7 w-3/4 bg-slate-200/80 rounded-xl motion-safe:animate-pulse"></div>
+            <div class="h-4 w-full bg-slate-100 rounded-md motion-safe:animate-pulse"></div>
           </div>
           <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-4">
-            <div class="h-12 w-full bg-slate-50 rounded-xl animate-pulse border border-slate-100"></div>
-            <div class="h-12 w-full bg-slate-50 rounded-xl animate-pulse border border-slate-100"></div>
+            <div class="h-12 w-full bg-slate-50 rounded-xl motion-safe:animate-pulse border border-slate-100"></div>
+            <div class="h-12 w-full bg-slate-50 rounded-xl motion-safe:animate-pulse border border-slate-100"></div>
           </div>
         </div>
       </div>
@@ -84,6 +84,8 @@
                 :src="activeImage || product.image || '/logo.png'"
                 :alt="product.name"
                 fetchpriority="high"
+                loading="eager"
+                decoding="async"
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <span v-if="product.tag" class="absolute top-3 right-3 px-3 py-1 rounded-lg bg-brand-gold text-slate-950 font-black text-xs shadow-md">
@@ -107,7 +109,7 @@
                   activeImage === img ? 'border-brand-blue ring-2 ring-brand-blue/30 scale-105' : 'border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100'
                 ]"
               >
-                <img :src="img" :alt="product.name" class="w-full h-full object-cover" />
+                <img decoding="async" :src="img" :alt="product.name" class="w-full h-full object-cover" />
               </button>
             </div>
 
