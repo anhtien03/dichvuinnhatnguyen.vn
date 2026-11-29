@@ -1196,6 +1196,52 @@ onUnmounted(() => {
   color: #78350f;
 }
 
+/* Tables in Article */
+.post-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.925rem;
+  line-height: 1.6;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.post-content thead {
+  background-color: #f1f5f9;
+}
+
+.post-content th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 700;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.post-content td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.post-content tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+@media (max-width: 768px) {
+  .post-content table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 /* Hide scrollbar for tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
