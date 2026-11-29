@@ -637,7 +637,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Search, ChevronDown, ChevronRight, Menu, X, Phone, Calculator, PhoneCall,
@@ -670,6 +670,9 @@ const catalogCategories = ref([])
 const megaMenuData = computed(() => buildMegaMenu(allProducts.value, catalogCategories.value))
 let catalogRequest = null
 let catalogLoadedAt = 0
+let catalogTimer = null
+let catalogAbort = null
+let disposed = false
 
 function formatCurrency(val) {
   if (!val && val !== 0) return '0'
@@ -679,19 +682,24 @@ function formatCurrency(val) {
 function loadProductsForSearch() {
   if (catalogRequest) return catalogRequest
   if (Date.now() - catalogLoadedAt < 30000) return Promise.resolve()
+  catalogAbort = new AbortController()
+  const signal = catalogAbort.signal
+  const timeout = setTimeout(() => catalogAbort?.abort(), 8000)
   catalogRequest = Promise.all([
-    apiRequest('/products?compact=1', { cache: 'no-store' }),
-    apiRequest('/categories', { cache: 'no-store' })
+    apiRequest('/products?compact=1', { cache: 'no-store', signal }),
+    apiRequest('/categories', { cache: 'no-store', signal })
   ]).then(([products, categories]) => {
     if (!Array.isArray(products.data) || !Array.isArray(categories.data)) throw new Error('Invalid catalog')
+    if (disposed) return
     allProducts.value = products.data.filter(p => p.is_active !== false)
     catalogCategories.value = categories.data
     catalogLoadedAt = Date.now()
   }).catch(() => {
+    if (disposed) return
     allProducts.value = []
     catalogCategories.value = []
     catalogLoadedAt = 0
-  }).finally(() => { catalogRequest = null })
+  }).finally(() => { clearTimeout(timeout); catalogRequest = null; catalogAbort = null })
   return catalogRequest
 }
 
@@ -708,6 +716,7 @@ const suggestedProducts = computed(() => {
 })
 
 function handleSearchFocus(e) {
+  loadProductsForSearch()
   // Auto-clear on Focus: Tự động xóa sạch từ khóa cũ khi người dùng click vào ô tìm kiếm
   searchQuery.value = ''
   isSearchDropdownOpen.value = true
@@ -742,12 +751,28 @@ function handleClickOutside(e) {
   }
 }
 
+function refreshVisibleCatalog() {
+  if (!document.hidden && (isMegaOpen.value || isMobileMenuOpen.value || isSearchDropdownOpen.value)) loadProductsForSearch()
+}
+
+watch(megaMenuData, groups => {
+  if (!groups.some(g => g.id === selectedCategoryTabId.value)) selectedCategoryTabId.value = groups[0]?.id ?? null
+  if (!groups.some(g => g.id === expandedMobileCategory.value)) expandedMobileCategory.value = null
+})
+
 onMounted(() => {
   loadProductsForSearch()
+  catalogTimer = setInterval(refreshVisibleCatalog, 30000)
+  document.addEventListener('visibilitychange', refreshVisibleCatalog)
   document.addEventListener('click', handleClickOutside)
 })
 
 onUnmounted(() => {
+  disposed = true
+  clearInterval(catalogTimer)
+  clearTimeout(leaveTimeout)
+  catalogAbort?.abort()
+  document.removeEventListener('visibilitychange', refreshVisibleCatalog)
   document.removeEventListener('click', handleClickOutside)
 })
 
