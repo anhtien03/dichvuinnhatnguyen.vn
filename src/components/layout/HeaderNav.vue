@@ -314,7 +314,7 @@
           @mouseleave="handleMouseLeave"
         >
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden">
+            <div class="bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden mega-menu-reveal">
               
               <!-- THANH TAB PHÂN NGÀNH TRONG DROPDOWN (Màu sáng tinh tế, bỏ hoàn toàn nền đen) -->
               <div class="bg-slate-50 border-b border-slate-200/80 px-4 sm:px-6 py-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none select-none">
@@ -820,3 +820,10 @@ function toggleMobileCategory(id) {
 }
 
 </script>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .mega-menu-reveal { animation: mega-menu-reveal 150ms ease-out; }
+  @keyframes mega-menu-reveal { from { opacity: .92; } to { opacity: 1; } }
+}
+</style>
