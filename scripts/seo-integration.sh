@@ -30,6 +30,7 @@ probe http://127.0.0.1:8000/api/v1/products/fixture-product
 probe http://127.0.0.1:4173/
 probe http://127.0.0.1:4173/api/v1/products/fixture-product
 (cd backend && php artisan seo:render)
+check_raw() {
 python3 - <<'PY'
 from html.parser import HTMLParser
 from urllib.request import urlopen
@@ -61,7 +62,27 @@ for entry in urls:
     print(url,checks)
     assert all(checks.values()),url
 PY
+}
+check_raw
 node tests/mega-menu-integration.mjs
+# Catalog mutations invalidate dependent snapshots. Verify the invalidation
+# before rebuilding; never allow an old snapshot to satisfy the browser gate.
+python3 - <<'PY'
+from urllib.request import urlopen
+from urllib.error import HTTPError
+base='http://127.0.0.1:8000'
+for path in ['/', '/san-pham', '/danh-muc/fixture-category']:
+    try:
+        with urlopen(base+path, timeout=10) as r:
+            status, state = r.status, r.headers.get('X-Seo-Snapshot')
+    except HTTPError as e:
+        status, state = e.code, e.headers.get('X-Seo-Snapshot')
+        e.close()
+    print('Post-mutation invalidation', path, status, state)
+    assert (status == 503 and state == 'INVALID') or (status == 200 and state == 'FALLBACK'), (path,status,state)
+PY
+(cd backend && php artisan seo:render)
+check_raw
 if [ "${SEO_RAW_ONLY:-0}" != 1 ]; then
   status=0
   SEO_BASE_URL=http://127.0.0.1:8000 node tests/seo-browser-diagnostic.mjs || status=1
