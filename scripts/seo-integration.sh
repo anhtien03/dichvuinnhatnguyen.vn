@@ -61,6 +61,7 @@ for entry in urls:
     print(url,checks)
     assert all(checks.values()),url
 PY
+node tests/mega-menu-integration.mjs
 if [ "${SEO_RAW_ONLY:-0}" != 1 ]; then
   status=0
   SEO_BASE_URL=http://127.0.0.1:8000 node tests/seo-browser-diagnostic.mjs || status=1
