@@ -83,6 +83,9 @@
         <img
           v-if="post.banner_image || post.thumbnail"
           :src="post.banner_image || post.thumbnail"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
           :alt="post.title"
           class="w-full h-full object-cover object-center filter brightness-[0.95]"
         />
@@ -424,6 +427,8 @@
                   <div v-if="relPost.thumbnail" class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0">
                     <img
                       :src="relPost.thumbnail"
+                      loading="lazy"
+                      decoding="async"
                       :alt="relPost.title"
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -548,6 +553,8 @@
                   <div class="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-100">
                     <img
                       :src="prod.image || '/logo.png'"
+                      loading="lazy"
+                      decoding="async"
                       :alt="prod.name"
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
