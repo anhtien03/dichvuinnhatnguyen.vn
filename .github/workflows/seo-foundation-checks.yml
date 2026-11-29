@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: node --test tests/api-client.test.mjs tests/pricing-regression.test.mjs
+      - run: node --test tests/api-client.test.mjs tests/pricing-regression.test.mjs tests/mega-menu.test.mjs
       - name: Frontend build
         if: ${{ !cancelled() }}
         run: npm run build
