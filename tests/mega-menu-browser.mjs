@@ -34,6 +34,13 @@ try {
   await page.locator('header a[href="/danh-muc/an-pham-van-phong"]:visible').waitFor()
   assert.equal(await page.locator('header a[href="javascript:void(0)"]:visible').count(),0)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1))
+  if(width>=1024){
+   const panel=page.locator('.mega-menu-reveal')
+   await panel.waitFor()
+   assert.equal(await panel.evaluate(el=>getComputedStyle(el).animationDuration),'0.15s')
+   await page.emulateMedia({reducedMotion:'reduce'})
+   assert.equal(await panel.evaluate(el=>getComputedStyle(el).animationName),'none')
+  }
   const before=requests
   await page.waitForTimeout(500)
   assert.equal(requests,before,'unexpected catalog request while open')
