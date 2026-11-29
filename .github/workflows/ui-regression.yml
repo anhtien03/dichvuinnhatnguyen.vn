@@ -32,6 +32,7 @@ jobs:
           done
           cat /tmp/ui-preview.log
           if [ "$ready" != 1 ]; then echo "::error::Vite preview failed to start on port 4173"; exit 1; fi
+          node tests/mega-menu-browser.mjs
           mkdir -p ui-baseline
           node --input-type=module <<'JS'
           import { chromium } from 'playwright';
