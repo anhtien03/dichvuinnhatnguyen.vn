@@ -79,6 +79,7 @@ export function setMetaTags({
   setMeta('property', 'og:image', image)
   setMeta('property', 'og:url', canonicalUrl)
   setMeta('property', 'og:site_name', 'Xưởng In Ấn Nhật Nguyên')
+  setMeta('property', 'og:locale', 'vi_VN')
 
   // 4. Twitter Card
   setMeta('name', 'twitter:card', 'summary_large_image')

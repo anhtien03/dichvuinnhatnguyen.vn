@@ -51,8 +51,8 @@ import PrintingHandbookSection from '../components/home/PrintingHandbookSection.
 
 onMounted(() => {
   setMetaTags({
-    title: 'Xưởng In Ấn Nhật Nguyên - In Nhanh KTS & In Offset Giá Gốc TP.HCM',
-    description: 'Xưởng In Ấn Nhật Nguyên tại Quận 12, TP.HCM chuyên in Offset & Kỹ thuật số lấy liền: hộp giấy, túi giấy, tem nhãn decal, namecard, catalogue, tờ rơi giá gốc tận xưởng.',
+    title: 'In Nhanh Nhật Nguyên – Giá Gốc Tận Xưởng TP.HCM',
+    description: 'Xưởng in Nhật Nguyên, Quận 12 TP.HCM: in Offset, in nhanh KTS lấy liền hộp giấy, túi giấy, tem decal, namecard, catalogue giá gốc tận xưởng.',
     keywords: 'xưởng in nhật nguyên, in nhanh tphcm, in offset quận 12, in hộp giấy, in túi giấy, in tem nhãn decal, in namecard',
     url: 'https://dichvuinnhatnguyen.vn/',
     schema: {

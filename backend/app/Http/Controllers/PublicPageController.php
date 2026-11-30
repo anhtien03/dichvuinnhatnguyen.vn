@@ -11,7 +11,8 @@ class PublicPageController extends Controller
 {
     public const LEGACY_CATEGORY_MAP = [
         'bao-bi-tui-giay' => 'hop-giay-tui-giay',
-        'lich-so-tay' => 'lich-qua-tang',
+        'lich-so-tay' => 'lich-bao-li-xi-qua-tang',
+        'lich-qua-tang' => 'lich-bao-li-xi-qua-tang',
     ];
 
     public function __invoke(Request $request)

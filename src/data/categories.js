@@ -54,8 +54,8 @@ export const categories = [
     image: '/logo.png'
   },
   {
-    id: 'lich-qua-tang',
-    slug: 'lich-qua-tang',
+    id: 'lich-bao-li-xi-qua-tang',
+    slug: 'lich-bao-li-xi-qua-tang',
     name: 'Lịch, Bao lì xì & Quà Tặng',
     description: 'Lịch để bàn, bao lì xì doanh nghiệp thiết kế độc quyền tại xưởng.',
     icon: 'Calendar',

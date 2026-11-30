@@ -173,7 +173,8 @@ try {
     ['/san-pham?cat=su-kien-trien-lam', 'https://dichvuinnhatnguyen.vn/danh-muc/su-kien-trien-lam'],
     ['/san-pham?cat=tem-nhan-decal', 'https://dichvuinnhatnguyen.vn/danh-muc/tem-nhan-decal'],
     ['/danh-muc/bao-bi-tui-giay', 'https://dichvuinnhatnguyen.vn/danh-muc/hop-giay-tui-giay'],
-    ['/danh-muc/lich-so-tay', 'https://dichvuinnhatnguyen.vn/danh-muc/lich-qua-tang'],
+    ['/danh-muc/lich-so-tay', 'https://dichvuinnhatnguyen.vn/danh-muc/lich-bao-li-xi-qua-tang'],
+    ['/danh-muc/lich-qua-tang', 'https://dichvuinnhatnguyen.vn/danh-muc/lich-bao-li-xi-qua-tang'],
   ]) {
     const r = await fetch(baseUrl + fromPath, { redirect: 'manual' });
     legacyRedirectChecks[fromPath] = { status: r.status, location: r.headers.get('location'), ok: r.status === 301 && r.headers.get('location') === expectedLoc };

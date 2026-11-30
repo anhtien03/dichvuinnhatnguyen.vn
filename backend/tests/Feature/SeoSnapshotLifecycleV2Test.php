@@ -296,7 +296,7 @@ class SeoSnapshotLifecycleV2Test extends TestCase
         Category::create(['name' => 'Hộp Giấy & Túi Giấy', 'slug' => 'hop-giay-tui-giay', 'is_active' => true]);
         Category::create(['name' => 'Sự Kiện & Triển Lãm', 'slug' => 'su-kien-trien-lam', 'is_active' => true]);
         Category::create(['name' => 'Tem Nhãn & Decal', 'slug' => 'tem-nhan-decal', 'is_active' => true]);
-        Category::create(['name' => 'Lịch & Quà Tặng', 'slug' => 'lich-qua-tang', 'is_active' => true]);
+        Category::create(['name' => 'Lịch & Quà Tặng', 'slug' => 'lich-bao-li-xi-qua-tang', 'is_active' => true]);
 
         $this->get('/san-pham?cat=bao-bi-tui-giay')
             ->assertStatus(301)
@@ -320,7 +320,11 @@ class SeoSnapshotLifecycleV2Test extends TestCase
 
         $this->get('/danh-muc/lich-so-tay')
             ->assertStatus(301)
-            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/lich-qua-tang');
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/lich-bao-li-xi-qua-tang');
+
+        $this->get('/danh-muc/lich-qua-tang')
+            ->assertStatus(301)
+            ->assertRedirect('https://dichvuinnhatnguyen.vn/danh-muc/lich-bao-li-xi-qua-tang');
 
         $this->get('/san-pham?cat=khong-ton-tai-404')->assertStatus(404);
 

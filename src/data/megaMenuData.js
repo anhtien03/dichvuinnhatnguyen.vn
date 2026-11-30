@@ -5,7 +5,7 @@ const tabs = [
   ['bao-bi', 'Bao Bì', ['hop-giay-tui-giay', 'bao-bi-tui-giay']],
   ['tem-nhan', 'Tem Nhãn', ['tem-nhan-decal']],
   ['su-kien', 'Sự Kiện', ['su-kien-trien-lam']],
-  ['qua-tang', 'Quà Tặng', ['lich-qua-tang', 'lich-so-tay']]
+  ['qua-tang', 'Quà Tặng', ['lich-bao-li-xi-qua-tang', 'lich-qua-tang', 'lich-so-tay']]
 ]
 const validSlug = s => typeof s === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(s)
 const active = x => x && (x.is_active === true || x.is_active === 1 || x.is_active === '1' || x.is_active === undefined)

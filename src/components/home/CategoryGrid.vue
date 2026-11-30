@@ -98,7 +98,7 @@ const printItems = [
   { id: 'thuc-don', name: 'Thực Đơn', icon: UtensilsCrossed, link: '/danh-muc/tiep-thi-quang-cao' },
   { id: 'giay-ghi-chu', name: 'Giấy ghi chú', icon: StickyNote, link: '/danh-muc/an-pham-van-phong' },
   { id: 'phieu-bao-hanh', name: 'Phiếu bảo hành', icon: ShieldCheck, link: '/danh-muc/an-pham-van-phong' },
-  { id: 'thiep-moi', name: 'Thiệp Mời', icon: Heart, link: '/danh-muc/lich-qua-tang' }
+  { id: 'thiep-moi', name: 'Thiệp Mời', icon: Heart, link: '/danh-muc/lich-bao-li-xi-qua-tang' }
 ]
 
 const displaySubtitle = computed(() => {

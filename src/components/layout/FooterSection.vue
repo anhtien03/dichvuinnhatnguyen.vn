@@ -141,7 +141,7 @@ const categories = [
   { id: 'labels', slug: 'tem-nhan-decal', name: 'Tem Nhãn & Decal' },
   { id: 'packaging', slug: 'hop-giay-tui-giay', name: 'Bao Bì & Hộp Giấy' },
   { id: 'events', slug: 'su-kien-trien-lam', name: 'Sự Kiện & Triển Lãm' },
-  { id: 'gifts', slug: 'lich-qua-tang', name: 'Lịch & Quà Tặng' }
+  { id: 'gifts', slug: 'lich-bao-li-xi-qua-tang', name: 'Lịch & Quà Tặng' }
 ]
 import { siteSettings } from '../../data/siteSettings'
 </script>
