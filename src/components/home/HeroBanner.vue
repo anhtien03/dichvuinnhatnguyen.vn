@@ -111,17 +111,17 @@
               IN NHANH CHUYÊN NGHIỆP 
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
+            <h1 class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
                 BẠN CẦN IN ?
-              </h1>
-              <div class="inline-flex items-center min-h-[40px]">
+              </span>
+              <span class="inline-flex items-center min-h-[40px]">
                 <span class="text-xl sm:text-2xl lg:text-3xl font-black text-brand-blue tracking-tight">
                   {{ displayText }}&#8203;
                 </span>
-                <span class="inline-block w-1 h-6 sm:h-7 bg-brand-gold ml-1.5 animate-pulse shrink-0"></span>
-              </div>
-            </div>
+                <span aria-hidden="true" class="inline-block w-1 h-6 sm:h-7 bg-brand-gold ml-1.5 motion-safe:animate-pulse shrink-0"></span>
+              </span>
+            </h1>
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
               Dễ dàng đặt in ấn phẩm tùy chỉnh cho doanh nghiệp và thương hiệu của bạn. Hỗ trợ thiết kế, kiểm tra file miễn phí — <strong>In nhanh 24h, In Offset & In KTS sắc nét chuẩn màu</strong>.
@@ -305,10 +305,10 @@ const rotatingWords = [
 
 const promises = ['Có ngay trong ngày', 'Hỗ trợ thiết kế', 'Chuẩn màu sắc nét', 'Giao hàng tận nơi']
 
-const displayText = ref('')
+const displayText = ref(rotatingWords[0])
 let wordIdx = 0
-let charIdx = 0
-let isDeleting = false
+let charIdx = rotatingWords[0].length
+let isDeleting = true
 let timer = null
 
 function typeEffect() {
@@ -335,7 +335,10 @@ function typeEffect() {
 }
 
 onMounted(() => {
-  typeEffect()
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (!prefersReducedMotion) {
+    timer = setTimeout(typeEffect, 2000)
+  }
   loadBanners()
   loadProducts()
 })
