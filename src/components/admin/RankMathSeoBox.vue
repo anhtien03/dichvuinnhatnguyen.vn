@@ -84,8 +84,8 @@
       </div>
     </div>
 
-    <!-- 2. One-Click AI / Instant Optimizer -->
-    <div class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <!-- 2. One-Click AI / Instant Optimizer (hidden for blog posts: score-only mode) -->
+    <div v-if="props.type !== 'post'" class="p-3.5 rounded-xl bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 border border-indigo-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="space-y-0.5">
         <div class="text-xs font-bold text-indigo-400 flex items-center gap-1.5">
           <Zap class="w-3.5 h-3.5 text-amber-400" />
@@ -122,7 +122,7 @@
 
     <!-- 2b. AI Error Alert -->
     <div
-      v-if="aiError"
+      v-if="props.type !== 'post' && aiError"
       class="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
     >
       <div class="flex items-start gap-2 text-rose-400">
@@ -150,7 +150,7 @@
 
     <!-- 2c. AI Suggestion Preview Panel (Method A - Non-destructive) -->
     <div
-      v-if="aiPreview"
+      v-if="props.type !== 'post' && aiPreview"
       class="p-4 rounded-xl border space-y-3 transition-all"
       :class="isDarkMode ? 'bg-[#1A222C] border-emerald-500/30' : 'bg-emerald-50/60 border-emerald-200'"
     >
