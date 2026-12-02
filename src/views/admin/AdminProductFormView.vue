@@ -982,6 +982,15 @@
                 url-prefix="san-pham"
                 type="product"
                 :default-excerpt="form.meta_description || form.description"
+                :product-specs="{
+                  base_price: form.specs?.hide_pricing ? null : (Number(form.base_price) > 0 ? Number(form.base_price) : null),
+                  unit: form.unit || '',
+                  min_quantity: Number(form.min_quantity) > 0 ? Number(form.min_quantity) : null,
+                  turnaround: form.turnaround || '',
+                  sizes: (form.specs?.sizes || []).map(s => s.label || s.name).filter(Boolean),
+                  materials: (form.specs?.materials || []).map(m => m.label || m.name).filter(Boolean),
+                  finishings: (form.specs?.finishings || []).map(f => f.label || f.name).filter(Boolean)
+                }"
                 @update:focusKeyword="form.meta_keywords = $event"
                 @update:metaTitle="form.meta_title = $event"
                 @update:metaDescription="form.meta_description = $event"

@@ -586,7 +586,8 @@ const props = defineProps({
   initialKeyword: { type: String, default: '' },
   urlPrefix: { type: String, default: 'san-pham' },
   type: { type: String, default: 'product' }, // 'product', 'post', or 'category'
-  defaultExcerpt: { type: String, default: '' }
+  defaultExcerpt: { type: String, default: '' },
+  productSpecs: { type: Object, default: null }
 })
 
 const emit = defineEmits([
@@ -889,59 +890,28 @@ function autoOptimizeSEO() {
 
   // Capitalize keyword for Title
   const titleKw = kw.charAt(0).toUpperCase() + kw.slice(1)
+  const currentYear = new Date().getFullYear()
 
-  // Meta Title: guarantee 45 - 64 chars, keyword at start, number (2026), and power word (Giá Rẻ Tận Xưởng)
-  let newTitle = `${titleKw} Giá Rẻ Tận Xưởng 2026 | In Nhật Nguyên`
-  if (newTitle.length > 65) {
-    newTitle = `${titleKw} Giá Xưởng 2026 | In Nhật Nguyên`
+  // Meta Title: target 45 - 60 chars, keyword at start, natural commercial phrasing
+  let newTitle = `${titleKw} Giá Xưởng TPHCM | In Nhật Nguyên`
+  if (newTitle.length > 62) {
+    newTitle = `${titleKw} Giá Xưởng | In Nhật Nguyên`
   }
-  if (newTitle.length > 65) {
-    newTitle = `${titleKw.substring(0, 38).trim()} Giá Rẻ 2026 | Nhật Nguyên`
+  if (newTitle.length > 62) {
+    newTitle = `${titleKw.substring(0, 42).trim()} | In Nhật Nguyên`
   }
   if (newTitle.length < 40) {
-    newTitle = `${titleKw} Giá Rẻ Tận Xưởng TPHCM 2026 | In Nhật Nguyên`
+    newTitle = `${titleKw} Giá Xưởng ${currentYear} TPHCM | In Nhật Nguyên`
   }
 
   // Meta Description (target 135 - 155 chars)
-  const newDesc = `Xưởng In Nhật Nguyên chuyên ${kw} chất lượng cao, chuẩn màu Offset 98%, lấy nhanh 4h - 24h, giá gốc trực tiếp tại xưởng không qua trung gian.`
+  const minQty = Number(props.productSpecs?.min_quantity || 0)
+  const qtyText = minQty > 0 ? `nhận từ ${minQty} ${props.productSpecs?.unit || 'cái'}, ` : ''
+  const newDesc = `Xưởng In Nhật Nguyên chuyên ${kw} sắc nét, ${qtyText}kiểm tra file miễn phí và báo giá trực tiếp tại xưởng Quận 12, TPHCM.`
 
-  // Slug: keep existing slug if it already contains all keyword parts and <= 75 chars, else generate clean slug
-  const cleanCurrentSlug = removeAccents((props.slug || '').replace(/-/g, ' '))
-  const kwParts = removeAccents(kw).split(/\s+/).filter(Boolean)
-  const slugHasKw = kwParts.length > 0 && kwParts.every(p => cleanCurrentSlug.includes(p))
-  const newSlug = (slugHasKw && (props.slug || '').length > 3 && (props.slug || '').length <= 75)
-    ? props.slug
-    : slugify(kw)
-
-  // Check if content needs SEO structure (intro keyword, H2 with keyword, >= minWordsTarget words, safe density)
-  let newContent = props.content || ''
-  const currentPlain = stripHtmlToText(newContent)
-  const currentWords = currentPlain ? currentPlain.split(/\s+/).filter(Boolean).length : 0
-  const hasH2WithKw = (newContent.match(/<h[1234][^>]*>[\s\S]*?<\/h[1234]>/gi) || [])
-    .some(h => removeAccents(stripHtmlToText(h)).includes(removeAccents(kw)))
-  const introLen = Math.max(180, Math.floor((currentPlain.length || 0) * 0.2))
-  const hasIntroKw = removeAccents(currentPlain.substring(0, introLen)).includes(removeAccents(kw))
-
-  if (currentWords < minWordsTarget.value || !hasH2WithKw || !hasIntroKw) {
-    const introBlock = !hasIntroKw
-      ? `<p>Dịch vụ <strong>${kw}</strong> tại Xưởng In Nhật Nguyên là giải pháp in ấn chuyên nghiệp dành cho doanh nghiệp, cửa hàng và thương hiệu cần ấn phẩm sắc nét, chi phí tối ưu và tiến độ giao hàng nhanh chóng tại TP.HCM cũng như toàn quốc.</p>`
-      : ''
-    const h2Block = !hasH2WithKw
-      ? `<h2>Ưu điểm dịch vụ ${kw} giá gốc tại Xưởng In Nhật Nguyên</h2>`
-      : ''
-    const detailBlock = `<p>Khi đặt <strong>${kw}</strong> trực tiếp tại xưởng, quý khách được đội ngũ kỹ thuật viên kiểm tra file thiết kế miễn phí, tư vấn chất liệu giấy, kích thước và gia công thành phẩm (cán màng mờ/bóng, ép kim, bế khuôn theo yêu cầu) phù hợp nhất với ngân sách. Hệ thống máy in Offset và kỹ thuật số công nghiệp hiện đại đảm bảo màu sắc đồng đều, sắc nét trên từng thành phẩm.</p>
-<h3>Cam kết chất lượng &amp; quy trình đặt in nhanh 24h</h3>
-<ul>
-  <li><strong>Giá gốc tận xưởng:</strong> Sản xuất khép kín trực tiếp không qua trung gian, chiết khấu hấp dẫn cho đơn hàng số lượng lớn.</li>
-  <li><strong>Chuẩn màu &amp; sắc nét:</strong> Công nghệ in hiện đại đạt độ chuẩn màu cao, chữ và chi tiết nhỏ rõ ràng, bền màu theo thời gian.</li>
-  <li><strong>Hỗ trợ thiết kế &amp; duyệt mẫu:</strong> Tư vấn quy cách tận tâm, chỉnh sửa file chuẩn in và hỗ trợ đơn hàng cần lấy gấp trong ngày.</li>
-  <li><strong>Giao hàng đúng hẹn:</strong> Đóng gói kỹ lưỡng, giao nhanh nội thành TP.HCM và gửi chành xe/chuyển phát toàn quốc.</li>
-</ul>
-<p>Liên hệ ngay Hotline/Zalo <strong>0368.644.812</strong> để nhận bảng báo giá <strong>${kw}</strong> ưu đãi nhất hôm nay cùng chính sách bảo hành bản in uy tín từ In Nhật Nguyên.</p>`
-
-    newContent = [introBlock, newContent, h2Block, detailBlock].filter(Boolean).join('\n')
-    emit('update:content', newContent)
-  }
+  // Slug: preserve existing slug when editing an existing item
+  const existingSlug = (props.slug || '').trim()
+  const newSlug = existingSlug.length > 3 ? existingSlug : slugify(kw)
 
   emit('update:metaTitle', newTitle)
   emit('update:metaDescription', newDesc)
@@ -952,7 +922,7 @@ function autoOptimizeSEO() {
     metaDescription: newDesc,
     slug: newSlug,
     focusKeyword: kw,
-    content: newContent
+    content: props.content || ''
   })
 }
 
@@ -977,7 +947,8 @@ async function optimizeWithAi() {
       meta_title: props.metaTitle || '',
       meta_description: props.metaDescription || '',
       slug: props.slug || '',
-      content: plainExcerpt
+      content: plainExcerpt,
+      product_specs: props.productSpecs || null
     })
 
     const data = res?.data || {}
@@ -996,8 +967,8 @@ async function optimizeWithAi() {
 
     keepExistingSlug.value = (props.slug || '').trim().length > 3
     copiedAlt.value = false
-    // Suggest inserting missing SEO blocks if intro, H2, word count, or density needs improvement
-    applyAiContentBlocks.value = !testKeywordInIntro.value || !testKeywordInSubheadings.value || !testContentLength.value || !testKeywordDensity.value
+    // Keep content non-destructive by default; user can opt in to insert missing intro/H2/FAQ blocks
+    applyAiContentBlocks.value = false
   } catch (err) {
     aiError.value = err?.message || 'Không thể kết nối AI Gemini. Bạn có thể dùng mẫu tối ưu cục bộ.'
   } finally {

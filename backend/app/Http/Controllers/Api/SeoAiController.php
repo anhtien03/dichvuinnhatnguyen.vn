@@ -25,6 +25,17 @@ class SeoAiController extends Controller
             'meta_description' => ['nullable', 'string', 'max:320'],
             'slug' => ['nullable', 'string', 'max:160'],
             'content' => ['nullable', 'string', 'max:100000'],
+            'product_specs' => ['nullable', 'array'],
+            'product_specs.base_price' => ['nullable', 'numeric', 'min:0'],
+            'product_specs.unit' => ['nullable', 'string', 'max:50'],
+            'product_specs.min_quantity' => ['nullable', 'integer', 'min:1'],
+            'product_specs.turnaround' => ['nullable', 'string', 'max:100'],
+            'product_specs.sizes' => ['nullable', 'array', 'max:30'],
+            'product_specs.sizes.*' => ['string', 'max:120'],
+            'product_specs.materials' => ['nullable', 'array', 'max:30'],
+            'product_specs.materials.*' => ['string', 'max:120'],
+            'product_specs.finishings' => ['nullable', 'array', 'max:30'],
+            'product_specs.finishings.*' => ['string', 'max:120'],
         ]);
 
         $permission = match ($validated['type'] ?? 'product') {
@@ -126,34 +137,61 @@ class SeoAiController extends Controller
         $title = trim((string) $input['title']);
         $focusKeyword = trim((string) ($input['focus_keyword'] ?? ''));
         $currentSlug = trim((string) ($input['slug'] ?? ''));
-        $currentYear = date('Y');
+
+        $specsLines = [];
+        $ps = is_array($input['product_specs'] ?? null) ? $input['product_specs'] : [];
+        if (!empty($ps['base_price']) && (float) $ps['base_price'] > 0) {
+            $unit = trim((string) ($ps['unit'] ?? 'cái'));
+            $specsLines[] = 'Giá tham khảo từ: ' . number_format((float) $ps['base_price'], 0, ',', '.') . 'đ/' . ($unit !== '' ? $unit : 'cái');
+        }
+        if (!empty($ps['min_quantity'])) {
+            $unit = trim((string) ($ps['unit'] ?? 'cái'));
+            $specsLines[] = 'Số lượng tối thiểu: ' . (int) $ps['min_quantity'] . ' ' . ($unit !== '' ? $unit : 'cái');
+        }
+        if (!empty($ps['turnaround'])) {
+            $specsLines[] = 'Thời gian giao: ' . trim((string) $ps['turnaround']);
+        }
+        if (!empty($ps['sizes']) && is_array($ps['sizes'])) {
+            $specsLines[] = 'Kích thước: ' . implode(', ', array_slice($ps['sizes'], 0, 10));
+        }
+        if (!empty($ps['materials']) && is_array($ps['materials'])) {
+            $specsLines[] = 'Chất liệu giấy/vật liệu: ' . implode(', ', array_slice($ps['materials'], 0, 10));
+        }
+        if (!empty($ps['finishings']) && is_array($ps['finishings'])) {
+            $specsLines[] = 'Gia công: ' . implode(', ', array_slice($ps['finishings'], 0, 10));
+        }
+        $specsContext = !empty($specsLines)
+            ? implode(' | ', $specsLines)
+            : 'Chưa có thông số/giá cụ thể — tuyệt đối không tự bịa số liệu.';
 
         $expansionInstruction = $wordsNeeded > 0
-            ? "7. \"expansion_html\": Nội dung hiện tại mới có {$currentWords} từ (cần thêm khoảng " . ($wordsNeeded + 60) . " từ để vượt mốc {$minWordsTarget} từ và đưa mật độ từ khóa về mức 1.0% - 2.5%). Hãy viết 1 đoạn <p>...</p> ngắn và mục <h3>Câu hỏi thường gặp</h3> gồm 2-3 câu hỏi-đáp ngắn gọn (mỗi câu dùng <h4> hoặc <strong> + <p>...</p>) khoảng " . max(110, min(230, $wordsNeeded + 80)) . " từ đặt bên dưới h2_heading, giải đáp các thắc mắc thực tế của khách đặt in (hỗ trợ kiểm tra file, nhận in số lượng linh hoạt, giao hàng TP.HCM & toàn quốc) phù hợp với sản phẩm/bài viết này. QUAN TRỌNG: KHÔNG lặp lại y nguyên cụm focus_keyword quá 1 lần trong expansion_html (hãy dùng từ đồng nghĩa/ngữ cảnh tự nhiên) để tránh vượt mật độ từ khóa."
+            ? "7. \"expansion_html\": Nội dung hiện tại mới có {$currentWords} từ (cần thêm khoảng " . ($wordsNeeded + 60) . " từ để đạt mốc {$minWordsTarget} từ). Hãy viết 1 đoạn <p>...</p> ngắn và mục <h3>Câu hỏi thường gặp</h3> gồm 2 câu hỏi-đáp thực tế (mỗi câu dùng <h4> + <p>...</p>) khoảng " . max(100, min(200, $wordsNeeded + 70)) . " từ đặt bên dưới h2_heading, bám sát thông số thật của sản phẩm (nếu có) hoặc lưu ý file in/kiểm tra file thực tế. KHÔNG lặp lại cụm focus_keyword quá 1 lần trong expansion_html."
             : '7. "expansion_html": Trả về chuỗi rỗng "" vì nội dung hiện tại đã đủ độ dài.';
 
         return <<<PROMPT
-Bạn là chuyên gia SEO tiếng Việt cho website xưởng in "In Nhật Nguyên" (dichvuinnhatnguyen.vn, chuyên in ấn phẩm tại TP.HCM & giao toàn quốc).
+Bạn là chuyên gia SEO tiếng Việt cho xưởng in "In Nhật Nguyên" (dichvuinnhatnguyen.vn, Quận 12, TP.HCM).
 
-Hãy phân tích dữ liệu dưới đây và trả về JSON tối ưu chuẩn Rank Math SEO cho:
+Hãy phân tích dữ liệu dưới đây và trả về JSON tối ưu chuẩn SEO cho:
 - Loại nội dung: {$typeLabel}
 - Tên / Tiêu đề gốc: {$title}
 - Từ khóa mục tiêu hiện tại (nếu có): {$focusKeyword}
 - Slug hiện tại (nếu có): {$currentSlug}
+- Thông số kỹ thuật & giá thật: {$specsContext}
 - Nội dung hiện có ({$currentWords} từ, tóm tắt): {$excerpt}
 
 YÊU CẦU NGHIÊM NGẶT:
-1. "focus_keyword": 2-5 từ tiếng Việt tự nhiên, chữ thường, sát với tên sản phẩm/bài viết (giữ nguyên nếu từ khóa hiện tại đã tốt).
-2. "meta_title": Độ dài BẮT BUỘC từ 45 đến 64 ký tự. Chứa từ khóa mục tiêu nằm trong 20 ký tự đầu tiên, có con số hoặc năm ({$currentYear}, 24h, 4h...) và từ khóa thu hút click phù hợp ngành in (Giá Xưởng, Tận Xưởng, Chuẩn Màu, Lấy Nhanh, TPHCM...), ưu tiên kết thúc bằng "| In Nhật Nguyên" nếu đủ độ dài.
-3. "meta_description": Độ dài BẮT BUỘC từ 135 đến 160 ký tự. Chứa từ khóa mục tiêu tự nhiên, nêu bật lợi ích đúng với sản phẩm/bài viết này và lời kêu gọi hành động.
-4. "slug": URL tiếng Việt không dấu dạng kebab-case, ngắn gọn <= 75 ký tự, chứa toàn bộ từ khóa mục tiêu.
-5. "intro_html": Một thẻ <p>...</p> (2-3 câu, khoảng 45-70 từ) mở đầu tự nhiên, có chứa <strong>từ khóa mục tiêu</strong>.
-6. "h2_heading": Một thẻ <h2>...</h2> tự nhiên, hấp dẫn, chứa từ khóa mục tiêu.
+1. "focus_keyword": 2-5 từ tiếng Việt tự nhiên, chữ thường, sát với tên sản phẩm/danh mục (giữ nguyên nếu từ khóa hiện tại đã tốt).
+2. "meta_title": Độ dài BẮT BUỘC từ 45 đến 60 ký tự. Chứa từ khóa mục tiêu ở đầu câu, viết tự nhiên đúng thực tế sản phẩm (không nhồi năm hay từ sáo rỗng nếu không cần thiết), kết thúc bằng "| In Nhật Nguyên" nếu đủ độ dài.
+3. "meta_description": Độ dài BẮT BUỘC từ 135 đến 158 ký tự. Chứa từ khóa mục tiêu tự nhiên, nêu thông số/lợi ích thật (nếu có trong dữ liệu) và lời mời gửi file báo giá.
+4. "slug": URL tiếng Việt không dấu dạng kebab-case, ngắn gọn <= 75 ký tự, chứa từ khóa mục tiêu.
+5. "intro_html": Một thẻ <p>...</p> (2 câu, khoảng 35-55 từ) đi thẳng vào công dụng và quy cách thực tế, có chứa <strong>từ khóa mục tiêu</strong>.
+6. "h2_heading": Một thẻ <h2>...</h2> tự nhiên, rõ nghĩa, chứa từ khóa mục tiêu.
 {$expansionInstruction}
-8. "image_alt": Một câu mô tả thẻ Alt chuẩn SEO Google Hình Ảnh (60-110 ký tự) cho ảnh đại diện của sản phẩm/bài viết này, có chứa từ khóa mục tiêu tự nhiên và tên Xưởng In Nhật Nguyên.
+8. "image_alt": Một câu mô tả thẻ Alt chuẩn SEO Google Hình Ảnh (50-100 ký tự) sát với sản phẩm này tại Xưởng In Nhật Nguyên.
 
-QUY TẮC CHỐNG BỊA ĐẶT:
-- TUYỆT ĐỐI KHÔNG tự bịa giá tiền, định lượng giấy (gsm), kích thước cụ thể, phần trăm giảm giá hoặc chính sách bảo hành nếu thông tin đó không có trong "Tên" hoặc "Nội dung hiện có".
+QUY TẮC CHỐNG VĂN MẪU & BỊA ĐẶT:
+- TUYỆT ĐỐI KHÔNG tự bịa giá tiền, định lượng giấy (gsm), kích thước cụ thể, phần trăm giảm giá hoặc chính sách bảo hành nếu thông tin đó không có trong "Thông số kỹ thuật & giá thật" hoặc "Nội dung hiện có".
+- TRÁNH dùng các cụm văn mẫu AI sáo rỗng như "tự hào là đơn vị hàng đầu", "giải pháp hoàn hảo", "nâng tầm thương hiệu", "không qua trung gian" lặp đi lặp lại.
 - Chỉ trả về JSON hợp lệ theo schema.
 PROMPT;
     }
