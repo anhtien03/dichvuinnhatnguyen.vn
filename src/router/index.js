@@ -90,6 +90,12 @@ const router = createRouter({
           component: () => import('../views/admin/AdminDashboardView.vue'),
           meta: { title: 'Bảng Điều Khiển Biểu Đồ & KPI', requiresAuth: true }
         },
+        {
+          path: 'tinh-gia-in-nhanh',
+          name: 'admin-quick-print',
+          component: () => import('../views/admin/AdminQuickPrintView.vue'),
+          meta: { title: 'Tính Giá In Nhanh (Kỹ Thuật Số)', requiresAuth: true }
+        },
         // ERP Modules
         {
           path: 'orders',
