@@ -92,10 +92,11 @@ export const DEFAULT_PAPER_PRESETS = [
 ]
 
 export const SHEET_SIZE_PRESETS = [
-  { id: '32x43', label: '32 × 43 cm (Vùng in 30.5 × 41.5)', printW: 30.5, printH: 41.5, clickFactor: 1.8 },
-  { id: '33x48', label: '33 × 48 cm (Vùng in 31.5 × 46.5)', printW: 31.5, printH: 46.5, clickFactor: 1.8 },
-  { id: 'a3', label: 'A3 - 29.7 × 42 cm (Vùng in 28.5 × 40.5)', printW: 28.5, printH: 40.5, clickFactor: 1.8 },
-  { id: 'a4', label: 'A4 - 21 × 29.7 cm (Vùng in 20 × 28.7)', printW: 20, printH: 28.7, clickFactor: 1.0 }
+  { id: '32x43', label: '32 × 43 cm (Vùng in 30.5 × 41.5 | HS 1.8)', printW: 30.5, printH: 41.5, clickFactor: 1.8 },
+  { id: '33x48', label: '33 × 48 cm (Vùng in 31.5 × 46.5 | HS 1.8)', printW: 31.5, printH: 46.5, clickFactor: 1.8 },
+  { id: 'a3', label: 'A3 - 29.7 × 42 cm (Vùng in 28.5 × 40.5 | HS 1.8)', printW: 28.5, printH: 40.5, clickFactor: 1.8 },
+  { id: 'a4-plus', label: 'A4+ / Khổ trung (Vùng in 21 × 30 | HS 1.2)', printW: 21, printH: 30, clickFactor: 1.2 },
+  { id: 'a4', label: 'A4 - 21 × 29.7 cm (Vùng in 20 × 28.7 | HS 1.0)', printW: 20, printH: 28.7, clickFactor: 1.0 }
 ]
 
 export const PRODUCT_SIZE_PRESETS = [
@@ -148,21 +149,49 @@ export function calculateItemsPerSheet(printW, printH, itemW, itemH, gap = 0.2) 
 }
 
 /**
- * Tra bậc giá Click In Nhanh Lũy Tiến theo tổng số click A4
+ * Tính tiền Click In Nhanh Lũy Tiến (cộng dồn từng bậc giống biểu thuế/điện)
  */
-export function findClickTier(totalClicks, tiers = DEFAULT_CLICK_TIERS) {
-  const clicks = Math.max(1, Number(totalClicks) || 1)
-  const sorted = [...tiers].sort((a, b) => a.from - b.from)
+export function calculateProgressiveClickCost(totalClicks, tiers = DEFAULT_CLICK_TIERS) {
+  const clicks = Math.max(1, Math.floor(Number(totalClicks) || 1))
+  const sorted = [...tiers].sort((a, b) => Number(a.from) - Number(b.from))
+
+  let totalCost = 0
+  let activeTier = sorted[0]
+  const breakdown = []
 
   for (const tier of sorted) {
-    const withinLower = clicks >= tier.from
-    const withinUpper = tier.to === null || tier.to === undefined || tier.to === '' || clicks <= Number(tier.to)
-    if (withinLower && withinUpper) {
-      return tier
+    const from = Number(tier.from)
+    const hasUpper = tier.to !== null && tier.to !== undefined && tier.to !== ''
+    const to = hasUpper ? Number(tier.to) : Infinity
+    const price = Math.max(0, Number(tier.price) || 0)
+
+    if (clicks < from) break
+
+    const upperBound = Math.min(clicks, to)
+    const clicksInTier = Math.max(0, upperBound - from + 1)
+    if (clicksInTier > 0) {
+      const cost = Math.round(clicksInTier * price)
+      totalCost += cost
+      activeTier = tier
+      breakdown.push({
+        id: tier.id,
+        from,
+        to: hasUpper ? to : null,
+        clicks: clicksInTier,
+        price,
+        cost
+      })
     }
   }
 
-  return sorted[sorted.length - 1]
+  const averageUnitPrice = Math.round(totalCost / clicks)
+
+  return {
+    totalCost: Math.round(totalCost),
+    averageUnitPrice,
+    activeTier,
+    breakdown
+  }
 }
 
 /**
@@ -185,14 +214,16 @@ export function calculateQuickPrintQuote(input, clickTiers = DEFAULT_CLICK_TIERS
   const largeSheetsNeeded = Math.ceil(totalPrintSheets / cutRatio)
   const paperCost = Math.round(largeSheetsNeeded * largeSheetPrice)
 
-  // 3. Tiền in (Click A4 quy đổi)
+  // 3. Tiền in (Click A4 quy đổi — tính LŨY TIẾN cộng dồn từng bậc)
   const clickFactor = Math.max(0.1, Number(input.clickFactor) || 1.8)
   const printPasses = totalPrintSheets * sides
   const rawSystemClicks = Number((printPasses * clickFactor).toFixed(2))
   const billableClicks = Math.ceil(rawSystemClicks)
-  const activeTier = findClickTier(billableClicks, clickTiers)
-  const clickUnitPrice = activeTier ? Number(activeTier.price) : 0
-  const printCost = Math.round(billableClicks * clickUnitPrice)
+  const clickCalc = calculateProgressiveClickCost(billableClicks, clickTiers)
+  const activeTier = clickCalc.activeTier
+  const clickUnitPrice = clickCalc.averageUnitPrice
+  const clickBreakdown = clickCalc.breakdown
+  const printCost = clickCalc.totalCost
 
   // 4. Gia công: Cắt thành phẩm
   const cutEnabled = Boolean(input.cutEnabled)
@@ -207,14 +238,21 @@ export function calculateQuickPrintQuote(input, clickTiers = DEFAULT_CLICK_TIERS
 
   if (input.laminationEnabled) {
     const lamSides = Number(input.laminationSides) === 2 ? 2 : 1
-    const lamPricePerSheet = Math.max(0, Number(input.laminationPricePerSheet) || 0)
+    const lamMode = input.laminationMode === 'sheet' ? 'sheet' : 'click'
+    const lamPrice = Math.max(0, Number(input.laminationPricePerSheet) || 0)
     const lamMin = Math.max(0, Number(input.laminationMinPrice) || 0)
-    const lamRaw = Math.round(totalPrintSheets * lamSides * lamPricePerSheet)
+    const lamClicks = Number((totalPrintSheets * lamSides * clickFactor).toFixed(1))
+    const lamRaw = lamMode === 'click'
+      ? Math.round(lamClicks * lamPrice)
+      : Math.round(totalPrintSheets * lamSides * lamPrice)
     const lamCost = Math.max(lamRaw, lamMin)
+    const lamTypeLabel = input.laminationType === 'matte' ? 'mờ' : 'bóng'
     extraFinishing.push({
       key: 'lamination',
-      title: `Cán màng ${input.laminationType === 'matte' ? 'mờ' : 'bóng'} (${lamSides} mặt)`,
-      detail: `${totalPrintSheets} tờ × ${lamSides} mặt × ${formatVnd(lamPricePerSheet)} đ${lamMin > lamRaw ? ` (Áp dụng tối thiểu: ${formatVnd(lamMin)} đ)` : ''}`,
+      title: 'Tiền cán màng',
+      detail: lamMode === 'click'
+        ? `Màng nhiệt ${lamTypeLabel} (${lamSides} mặt) · ${lamClicks.toFixed(1)} click A4 × ${formatVnd(lamPrice)} đ/click${lamMin > lamRaw ? ` (Tối thiểu: ${formatVnd(lamMin)} đ)` : ''}`
+        : `Màng nhiệt ${lamTypeLabel} (${lamSides} mặt) · ${formatVnd(totalPrintSheets)} tờ × ${lamSides} mặt × ${formatVnd(lamPrice)} đ/tờ${lamMin > lamRaw ? ` (Tối thiểu: ${formatVnd(lamMin)} đ)` : ''}`,
       cost: lamCost
     })
   }
@@ -285,6 +323,7 @@ export function calculateQuickPrintQuote(input, clickTiers = DEFAULT_CLICK_TIERS
     billableClicks,
     activeTier,
     clickUnitPrice,
+    clickBreakdown,
     printCost,
     cutEnabled,
     cutPricePerSheet,

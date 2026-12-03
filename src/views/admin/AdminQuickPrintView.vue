@@ -390,21 +390,37 @@
             <div class="p-3 rounded-xl border space-y-2" :class="isDarkMode ? 'bg-[#24303F]/40 border-[#2E3A47]' : 'bg-slate-50/70 border-slate-200'">
               <label class="flex items-center justify-between cursor-pointer">
                 <span class="text-xs font-semibold" :class="isDarkMode ? 'text-slate-200' : 'text-slate-700'">
-                  Cán màng (bóng / mờ)
+                  Cán màng nhiệt (bóng / mờ)
                 </span>
                 <input v-model="form.laminationEnabled" type="checkbox" class="w-4 h-4 accent-amber-500 cursor-pointer" />
               </label>
-              <div v-if="form.laminationEnabled" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-                <select v-model="form.laminationType" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass">
-                  <option value="matte">Màng mờ</option>
-                  <option value="glossy">Màng bóng</option>
-                </select>
-                <select v-model.number="form.laminationSides" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass">
-                  <option :value="1">1 mặt</option>
-                  <option :value="2">2 mặt</option>
-                </select>
-                <input v-model.number="form.laminationPricePerSheet" type="number" min="0" placeholder="đ/mặt" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass" title="Đơn giá / tờ / mặt" />
-                <input v-model.number="form.laminationMinPrice" type="number" min="0" step="5000" placeholder="Tối thiểu" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass" title="Phí tối thiểu" />
+              <div v-if="form.laminationEnabled" class="space-y-2 pt-1">
+                <div class="grid grid-cols-3 gap-2">
+                  <select v-model="form.laminationMode" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass">
+                    <option value="click">Theo Click A4</option>
+                    <option value="sheet">Theo tờ in</option>
+                  </select>
+                  <select v-model="form.laminationType" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass">
+                    <option value="matte">Màng mờ</option>
+                    <option value="glossy">Màng bóng</option>
+                  </select>
+                  <select v-model.number="form.laminationSides" class="text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass">
+                    <option :value="1">1 mặt</option>
+                    <option :value="2">2 mặt</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">
+                      {{ form.laminationMode === 'click' ? 'Đơn giá (đ/click A4)' : 'Đơn giá (đ/tờ/mặt)' }}
+                    </label>
+                    <input v-model.number="form.laminationPricePerSheet" type="number" min="0" class="w-full text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] text-slate-400 mb-0.5">Tối thiểu (đ)</label>
+                    <input v-model.number="form.laminationMinPrice" type="number" min="0" step="5000" class="w-full text-[11px] rounded-lg px-2 py-1.5 border" :class="inputClass" />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -504,7 +520,7 @@
               {{ formatVnd(quote.billableClicks) }} click
             </div>
             <div class="text-[10px] text-slate-400 mt-0.5">
-              Bậc {{ quote.activeTier?.id }}: {{ formatVnd(quote.clickUnitPrice) }} đ
+              BQ: {{ formatVnd(quote.clickUnitPrice) }} đ (Bậc 1–{{ quote.activeTier?.id }})
             </div>
           </div>
 
@@ -786,17 +802,30 @@
         </div>
 
         <!-- Modal Body (Table 15 tiers) -->
-        <div class="overflow-y-auto px-6 py-4 flex-1 custom-scrollbar">
+        <div class="overflow-y-auto px-6 py-4 flex-1 custom-scrollbar space-y-4">
+          <div
+            class="rounded-xl border px-3.5 py-2.5 text-[11px] flex items-center justify-between flex-wrap gap-2"
+            :class="isDarkMode ? 'bg-blue-500/10 border-blue-500/25 text-blue-200' : 'bg-blue-50 border-blue-200 text-blue-900'"
+          >
+            <span>
+              Đơn hiện tại: <strong>{{ formatVnd(quote.billableClicks) }} click A4</strong> (tính lũy tiến cộng dồn từng bậc)
+            </span>
+            <span>
+              Tổng in: <strong>{{ formatVnd(quote.printCost) }} đ</strong> (~{{ formatVnd(quote.clickUnitPrice) }} đ/click)
+            </span>
+          </div>
+
           <table class="w-full text-center border-collapse">
             <thead>
               <tr
                 class="text-xs font-bold border-b"
                 :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-blue-300' : 'bg-blue-50/80 border-blue-100 text-blue-950'"
               >
-                <th class="py-3 px-3 rounded-tl-xl">STT</th>
-                <th class="py-3 px-3">Từ trang</th>
-                <th class="py-3 px-3">Đến trang</th>
-                <th class="py-3 px-3 text-right rounded-tr-xl">Đơn giá (VNĐ)</th>
+                <th class="py-3 px-2 rounded-tl-xl">STT</th>
+                <th class="py-3 px-2">Từ trang</th>
+                <th class="py-3 px-2">Đến trang</th>
+                <th class="py-3 px-2 text-right">Đơn giá (VNĐ)</th>
+                <th class="py-3 px-2 text-right rounded-tr-xl">Đơn này</th>
               </tr>
             </thead>
             <tbody class="divide-y text-xs" :class="isDarkMode ? 'divide-[#2E3A47]' : 'divide-slate-100'">
@@ -804,32 +833,38 @@
                 v-for="tier in editableTiers"
                 :key="tier.id"
                 class="transition-colors"
-                :class="quote.activeTier?.id === tier.id
-                  ? (isDarkMode ? 'bg-blue-500/15' : 'bg-blue-50/90')
+                :class="getTierBreakdown(tier.id)
+                  ? (isDarkMode ? 'bg-blue-500/10' : 'bg-blue-50/70')
                   : ''"
               >
-                <td class="py-2.5 px-3 font-bold" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">
+                <td class="py-2.5 px-2 font-bold" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">
                   {{ tier.id }}
                 </td>
-                <td class="py-2.5 px-3 font-medium" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">
+                <td class="py-2.5 px-2 font-medium" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">
                   {{ formatVnd(tier.from) }}
                 </td>
-                <td class="py-2.5 px-3 font-medium" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">
+                <td class="py-2.5 px-2 font-medium" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">
                   {{ tier.to ? formatVnd(tier.to) : 'Trở lên' }}
                 </td>
-                <td class="py-2.5 px-3 text-right">
+                <td class="py-2.5 px-2 text-right">
                   <input
                     v-if="isEditingTiers"
                     v-model.number="tier.price"
                     type="number"
                     min="0"
                     step="50"
-                    class="w-28 text-right text-xs font-black rounded-lg px-2 py-1 border focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    class="w-24 text-right text-xs font-black rounded-lg px-2 py-1 border focus:outline-none focus:ring-1 focus:ring-blue-500"
                     :class="inputClass"
                   />
                   <span v-else class="font-black text-blue-600 dark:text-blue-400">
                     {{ formatVnd(tier.price) }} đ
                   </span>
+                </td>
+                <td class="py-2.5 px-2 text-right text-[11px]">
+                  <span v-if="getTierBreakdown(tier.id)" class="font-bold text-emerald-600 dark:text-emerald-400">
+                    {{ formatVnd(getTierBreakdown(tier.id).clicks) }}c = {{ formatVnd(getTierBreakdown(tier.id).cost) }} đ
+                  </span>
+                  <span v-else class="text-slate-400">—</span>
                 </td>
               </tr>
             </tbody>
@@ -955,9 +990,10 @@ function createDefaultForm() {
     cutPricePerSheet: 710,
     cutMinBatchPrice: 30000,
     laminationEnabled: false,
+    laminationMode: 'click',
     laminationType: 'matte',
     laminationSides: 1,
-    laminationPricePerSheet: 1500,
+    laminationPricePerSheet: 455,
     laminationMinPrice: 30000,
     dieCutEnabled: false,
     dieCutPricePerSheet: 3000,
@@ -1032,6 +1068,10 @@ function onPaperPresetChange() {
 function applySizePreset(preset) {
   form.itemW = preset.w
   form.itemH = preset.h
+}
+
+function getTierBreakdown(tierId) {
+  return quote.value.clickBreakdown?.find(b => b.id === tierId) || null
 }
 
 function resetForm() {
