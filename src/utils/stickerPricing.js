@@ -7,6 +7,22 @@
  * - Đơn giá/tem = ceil(Tổng tạm / Q); Tổng tiền = Đơn giá × Q.
  */
 
+import { DEFAULT_CLICK_TIERS, calculateProgressiveClickCost } from './quickPrintPricing'
+
+const SHARED_CLICK_TIER_STORAGE_KEY = 'nhatnguyen_quick_print_click_tiers_v1'
+
+function loadSharedClickTiers() {
+  try {
+    const raw = localStorage.getItem(SHARED_CLICK_TIER_STORAGE_KEY)
+    if (!raw) return DEFAULT_CLICK_TIERS
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed
+  } catch {
+    // ignore
+  }
+  return DEFAULT_CLICK_TIERS
+}
+
 export const STICKER_TIER_STORAGE_KEY = 'nhatnguyen_sticker_tiers_v1'
 
 export const DEFAULT_STICKER_TIERS = [
@@ -322,34 +338,9 @@ export const ADVANCED_LAMINATION_TYPES = [
   { id: 'opat', name: 'OPAT', ratePerM2: 48000, minFee: 0 }
 ]
 
-// Bảng giá Click A4 lũy tiến (15 bậc chuẩn xưởng)
-const ADVANCED_CLICK_TIERS = [
-  { from: 1, to: 5, price: 9800 },
-  { from: 6, to: 10, price: 5800 },
-  { from: 11, to: 50, price: 2800 },
-  { from: 51, to: 100, price: 1980 },
-  { from: 101, to: 300, price: 1780 },
-  { from: 301, to: 500, price: 1680 },
-  { from: 501, to: 1000, price: 1550 },
-  { from: 1001, to: 2000, price: 1350 },
-  { from: 2001, to: 3000, price: 1250 },
-  { from: 3001, to: 4000, price: 1150 },
-  { from: 4001, to: 5000, price: 1050 },
-  { from: 5001, to: 6000, price: 980 },
-  { from: 6001, to: 7000, price: 880 },
-  { from: 7001, to: 10000, price: 780 },
-  { from: 10001, to: null, price: 680 }
-]
-
 function calcProgressiveClick(clicks) {
-  let total = 0
-  for (const t of ADVANCED_CLICK_TIERS) {
-    if (clicks < t.from) break
-    const upper = t.to == null ? clicks : Math.min(clicks, t.to)
-    const count = Math.max(0, upper - t.from + 1)
-    total += count * t.price
-  }
-  return Math.round(total)
+  const tiers = loadSharedClickTiers()
+  return calculateProgressiveClickCost(clicks, tiers).totalCost
 }
 
 function packHexCircles(uW, uH, d, gap) {
