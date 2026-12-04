@@ -523,7 +523,21 @@ export function calculateFinishingCost(qty, printW, printH, totalPrintSheets, la
     }
   }
 
-  // 4. Gia công khác (ép kim / đóng cuốn / dán hộp / thiết kế)
+  // 4. Thành phẩm chọn từ Bảng giá thành phẩm (FinishingCatalogPanel)
+  if (Array.isArray(cfg.catalogFinishingItems)) {
+    cfg.catalogFinishingItems.forEach(ci => {
+      const c = Math.max(0, Math.round(Number(ci.cost) || 0))
+      if (c > 0) {
+        total += c
+        breakdown.push({
+          name: `${ci.name} (${ci.detail})`,
+          cost: c
+        })
+      }
+    })
+  }
+
+  // 5. Gia công khác (ép kim / đóng cuốn / dán hộp / thiết kế)
   const otherFee = Math.max(0, Math.round(Number(cfg.otherFee || 0)))
   if (otherFee > 0) {
     total += otherFee

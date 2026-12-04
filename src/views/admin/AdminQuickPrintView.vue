@@ -34,6 +34,18 @@
 
         <button
           type="button"
+          @click="finishingPanelRef?.openConfigModal()"
+          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+          :class="isDarkMode
+            ? 'bg-[#1C2434] border-[#2E3A47] text-purple-400 hover:border-purple-400/60'
+            : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'"
+        >
+          <SlidersHorizontal class="w-4 h-4" />
+          <span>Bảng Giá Thành Phẩm</span>
+        </button>
+
+        <button
+          type="button"
           @click="copyZaloQuote"
           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           :class="copiedQuote
@@ -548,6 +560,18 @@
             </div>
           </div>
 
+          <!-- Thành phẩm từ Bảng giá thành phẩm (28 hạng mục) -->
+          <div class="pt-2 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
+            <FinishingCatalogPanel
+              ref="finishingPanelRef"
+              :qty="quote.quantity"
+              :print-sheets="quote.totalPrintSheets"
+              :sheet-area-m2="(quote.sheetWidthMm / 1000) * (quote.sheetHeightMm / 1000)"
+              :is-dark-mode="isDarkMode"
+              @update:items="form.catalogFinishingItems = $event"
+            />
+          </div>
+
           <!-- Phí khác & VAT -->
           <div class="grid grid-cols-2 gap-3 pt-1">
             <div>
@@ -1001,8 +1025,10 @@ import {
   FileText,
   Scissors,
   Sparkles,
+  SlidersHorizontal,
   X
 } from 'lucide-vue-next'
+import FinishingCatalogPanel from '../../components/admin/FinishingCatalogPanel.vue'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
   DEFAULT_CLICK_TIERS,
@@ -1041,6 +1067,7 @@ const editableTiers = ref(clickTiers.value.map(t => ({ ...t })))
 const showTierModal = ref(false)
 const isEditingTiers = ref(false)
 const copiedQuote = ref(false)
+const finishingPanelRef = ref(null)
 
 function createDefaultForm() {
   return {
@@ -1086,6 +1113,7 @@ function createDefaultForm() {
     creaseMinPrice: 30000,
     otherFeeLabel: 'Phí thiết kế / chỉnh file',
     otherFee: 0,
+    catalogFinishingItems: [],
     vatRate: 8
   }
 }
@@ -1171,6 +1199,7 @@ function getTierBreakdown(tierId) {
 
 function resetForm() {
   Object.assign(form, createDefaultForm())
+  finishingPanelRef.value?.clearAll()
 }
 
 function openTierModal() {
