@@ -467,7 +467,8 @@ import {
   HeartHandshake,
   Calculator,
   Zap,
-  Printer
+  Printer,
+  Sticker
 } from 'lucide-vue-next'
 import { api, getAdminUser, setAdminToken, setAdminUser, can } from '../../services/api'
 import { useAdminTheme } from '../../composables/useAdminTheme'
@@ -492,7 +493,8 @@ const globalSearch = ref('')
 const primaryNav = [
   { path: '/he-thong-admin/dashboard', label: 'Bảng Điều Khiển & KPI', icon: LayoutDashboard },
   { path: '/he-thong-admin/tinh-gia-in-nhanh', label: 'Tính Giá In Nhanh', icon: Zap },
-  { path: '/he-thong-admin/tinh-gia-in-offset', label: 'Tính Giá In Offset', icon: Printer }
+  { path: '/he-thong-admin/tinh-gia-in-offset', label: 'Tính Giá In Offset', icon: Printer },
+  { path: '/he-thong-admin/tinh-gia-tem-nhan', label: 'Tính Giá Tem Nhãn', icon: Sticker }
 ]
 
 const erpNav = [

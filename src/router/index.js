@@ -102,6 +102,12 @@ const router = createRouter({
           component: () => import('../views/admin/AdminOffsetPrintView.vue'),
           meta: { title: 'Tính Giá In Offset Công Nghiệp', requiresAuth: true }
         },
+        {
+          path: 'tinh-gia-tem-nhan',
+          name: 'admin-sticker-print',
+          component: () => import('../views/admin/AdminStickerPrintView.vue'),
+          meta: { title: 'Tính Giá Tem Nhãn Decal', requiresAuth: true }
+        },
         // ERP Modules
         {
           path: 'orders',
