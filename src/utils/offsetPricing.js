@@ -714,6 +714,7 @@ export function calculateOffset(input) {
           },
           totalPrintSheets,
           bestLargeCut: bestLarge,
+          allLargeCuts: largeCutOptions,
           costs: {
             pricingModel: pressRes.pricingModel,
             paperCost: bestLarge.paper.totalPaperCost,

@@ -409,45 +409,198 @@
         </div>
 
         <template v-else>
-          <!-- 4 KPI Cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="rounded-2xl border p-3.5" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
-              <div class="text-[10px] font-bold uppercase text-slate-400">Máy & Kỹ thuật</div>
-              <div class="text-sm font-black mt-1 truncate" :class="isDarkMode ? 'text-white' : 'text-slate-900'">
-                {{ activeOption.machineName }}
+          <!-- HERO SUMMARY BANNER (Giống giao diện bảng tím nổi bật) -->
+          <div class="rounded-2xl overflow-hidden shadow-md bg-gradient-to-r from-[#3B1D8F] via-[#512DA8] to-[#6D28D9] text-white p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/15">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold">
+                <span>✨ TỰ ĐỘNG CHỌN TỐI ƯU:</span>
+                <span class="text-amber-300 font-black">{{ activeOption.methodLabel }}</span>
+                <span class="opacity-80">({{ activeOption.plateSets }} bộ khuôn • {{ activeOption.machineName }})</span>
               </div>
-              <div class="text-[10px] text-blue-500 font-bold mt-0.5 truncate">
-                {{ activeOption.methodLabel }}
+              <button
+                type="button"
+                @click="copyZaloQuote"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black bg-amber-400 text-slate-950 hover:bg-amber-300 transition-colors cursor-pointer shadow-sm"
+              >
+                <Check v-if="copiedQuote" class="w-3.5 h-3.5" />
+                <Copy v-else class="w-3.5 h-3.5" />
+                <span>{{ copiedQuote ? 'ĐÃ COPY BÁO GIÁ' : 'TẠO BÁO GIÁ' }}</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 items-center">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Khổ thành phẩm</div>
+                <div class="text-lg font-black mt-0.5 leading-tight">{{ form.ktpW }}×{{ form.ktpH }}</div>
+                <div class="text-[10px] text-purple-200">mm</div>
+              </div>
+
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Số lượng</div>
+                <div class="text-lg font-black mt-0.5 leading-tight">{{ formatVnd(form.qty) }}</div>
+                <div class="text-[10px] text-purple-200">tờ thành phẩm</div>
+              </div>
+
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Dự toán tiền giấy</div>
+                <div class="text-lg font-black text-amber-300 mt-0.5 leading-tight">{{ formatVnd(activeOption.costs.paperCost) }} đ</div>
+                <div class="text-[10px] text-purple-200">{{ formatVnd(activeOption.bestLargeCut.paper.unitSheetCost) }}đ/tờ lớn</div>
+              </div>
+
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Khổ in tối ưu</div>
+                <div class="text-lg font-black mt-0.5 leading-tight">{{ activeOption.sheetW }}×{{ activeOption.sheetH }}</div>
+                <div class="text-[10px] text-purple-200">{{ activeOption.fitCount }} con/tờ • {{ activeOption.plateSets }} khuôn</div>
+              </div>
+
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-purple-200 font-bold">Số tờ in</div>
+                <div class="text-lg font-black mt-0.5 leading-tight">{{ formatVnd(activeOption.totalPrintSheets) }}</div>
+                <div class="text-[10px] text-purple-200">{{ formatVnd(activeOption.netPrintSheets) }} + {{ formatVnd(activeOption.spoilage.totalSpoilage) }} bù hao</div>
+              </div>
+
+              <div class="rounded-xl bg-white/15 border border-white/20 p-2.5 text-center">
+                <div class="text-[9px] uppercase tracking-wider text-purple-100 font-bold">Tờ lớn cần mua</div>
+                <div class="text-2xl font-black text-white leading-tight mt-0.5">{{ formatVnd(activeOption.bestLargeCut.largeSheetsNeeded) }}</div>
+                <div class="text-[10px] text-purple-100">tờ lớn ({{ activeOption.bestLargeCut.largeW }}×{{ activeOption.bestLargeCut.largeH }})</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2 BẢNG SONG SONG: KHỔ BÌNH TỐI ƯU + CẮT TỪ KHỔ LỚN (Giống ảnh mẫu) -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Bảng 1: Khổ Bình Tối Ưu -->
+            <div
+              class="rounded-2xl border overflow-hidden shadow-sm"
+              :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
+            >
+              <div class="px-4 py-3 border-b flex items-center gap-2.5" :class="isDarkMode ? 'border-[#2E3A47] bg-[#24303F]/60' : 'border-slate-100 bg-slate-50/70'">
+                <div class="w-7 h-7 rounded-lg bg-amber-500/15 text-amber-500 flex items-center justify-center text-sm shrink-0">📂</div>
+                <div>
+                  <div class="text-xs font-black" :class="isDarkMode ? 'text-white' : 'text-slate-900'">Khổ Bình Tối Ưu</div>
+                  <div class="text-[10px] text-slate-400">Bấm vào dòng để đổi phương án máy & khuôn</div>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr class="border-b text-slate-400 font-bold" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
+                      <th class="py-2.5 px-3">Khổ bình (mm)</th>
+                      <th class="py-2.5 px-2 text-center">con/tờ</th>
+                      <th class="py-2.5 px-2">Phương pháp</th>
+                      <th class="py-2.5 px-2 text-right">Số tờ in</th>
+                      <th class="py-2.5 px-3 text-center">Loại</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y" :class="isDarkMode ? 'divide-[#2E3A47]' : 'divide-slate-100'">
+                    <tr
+                      v-for="(opt, idx) in result.topOptions"
+                      :key="opt.key"
+                      @click="selectedOptionKey = opt.key"
+                      class="cursor-pointer transition-colors"
+                      :class="activeOption.key === opt.key
+                        ? (isDarkMode ? 'bg-purple-500/15 border-l-4 border-l-purple-500' : 'bg-purple-50/80 border-l-4 border-l-purple-600')
+                        : (isDarkMode ? 'hover:bg-[#24303F]/60' : 'hover:bg-slate-50')"
+                    >
+                      <td class="py-2.5 px-3">
+                        <div class="font-black" :class="isDarkMode ? 'text-white' : 'text-slate-900'">{{ opt.sheetW }}×{{ opt.sheetH }} mm</div>
+                        <div class="text-[10px] text-slate-400">{{ opt.fitDesc }} • {{ opt.machineName.split(' ')[1] }}</div>
+                      </td>
+                      <td class="py-2.5 px-2 text-center font-black text-purple-600 dark:text-purple-400 text-xs">
+                        {{ opt.fitCount }}
+                      </td>
+                      <td class="py-2.5 px-2">
+                        <div class="font-semibold text-purple-700 dark:text-purple-300">{{ opt.plateSets }} khuôn</div>
+                        <div class="text-[10px] text-slate-400 truncate max-w-[100px]">{{ opt.methodLabel.split(' (')[0] }}</div>
+                      </td>
+                      <td class="py-2.5 px-2 text-right font-bold" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">
+                        {{ formatVnd(opt.totalPrintSheets) }} tờ
+                      </td>
+                      <td class="py-2.5 px-3 text-center">
+                        <span
+                          v-if="idx === 0"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white whitespace-nowrap"
+                        >
+                          ★ Tốt nhất
+                        </span>
+                        <span
+                          v-else
+                          class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        >
+                          OK
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <div class="rounded-2xl border p-3.5" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
-              <div class="text-[10px] font-bold uppercase text-slate-400">Khổ bình & Giấy lớn</div>
-              <div class="text-sm font-black mt-1" :class="isDarkMode ? 'text-white' : 'text-slate-900'">
-                {{ activeOption.sheetW }}×{{ activeOption.sheetH }} ({{ activeOption.fitCount }} con)
+            <!-- Bảng 2: Cắt Từ Khổ Lớn -->
+            <div
+              class="rounded-2xl border overflow-hidden shadow-sm"
+              :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
+            >
+              <div class="px-4 py-3 border-b flex items-center gap-2.5" :class="isDarkMode ? 'border-[#2E3A47] bg-[#24303F]/60' : 'border-slate-100 bg-slate-50/70'">
+                <div class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center text-sm shrink-0">✂️</div>
+                <div>
+                  <div class="text-xs font-black" :class="isDarkMode ? 'text-white' : 'text-slate-900'">Cắt Từ Khổ Lớn</div>
+                  <div class="text-[10px] text-slate-400">Xả từ giấy ream / tờ lớn ({{ activeOption.sheetW }}×{{ activeOption.sheetH }}mm)</div>
+                </div>
               </div>
-              <div class="text-[10px] text-slate-400 mt-0.5">
-                {{ formatVnd(activeOption.bestLargeCut.largeSheetsNeeded) }} tờ {{ activeOption.bestLargeCut.largeW / 10 }}×{{ activeOption.bestLargeCut.largeH / 10 }}
-              </div>
-            </div>
-
-            <div class="rounded-2xl border p-3.5" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
-              <div class="text-[10px] font-bold uppercase text-slate-400">Tổng giá vốn</div>
-              <div class="text-base font-black text-amber-500 mt-1">
-                {{ formatVnd(activeOption.costs.totalCost) }} đ
-              </div>
-              <div class="text-[10px] text-slate-400 mt-0.5">
-                Lãi: +{{ formatVnd(activeOption.costs.profitAmount) }} đ
-              </div>
-            </div>
-
-            <div class="rounded-2xl border p-3.5 bg-emerald-500/10 border-emerald-500/30">
-              <div class="text-[10px] font-bold uppercase text-emerald-500">Tổng thanh toán</div>
-              <div class="text-base font-black text-emerald-500 mt-1">
-                {{ formatVnd(activeOption.costs.sellingPriceWithVat) }} đ
-              </div>
-              <div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">
-                {{ formatVnd(activeOption.costs.unitPriceWithVat) }} đ/SP
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr class="border-b text-slate-400 font-bold" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
+                      <th class="py-2.5 px-3">Khổ lớn (mm)</th>
+                      <th class="py-2.5 px-2 text-center">Tờ/lớn</th>
+                      <th class="py-2.5 px-2">Tận dụng</th>
+                      <th class="py-2.5 px-2 text-right">Tờ lớn cần</th>
+                      <th class="py-2.5 px-3 text-center">Xếp hạng</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y" :class="isDarkMode ? 'divide-[#2E3A47]' : 'divide-slate-100'">
+                    <tr
+                      v-for="(cut, cIdx) in (activeOption.allLargeCuts || [activeOption.bestLargeCut])"
+                      :key="`${cut.largeW}x${cut.largeH}`"
+                      :class="cIdx === 0 ? (isDarkMode ? 'bg-emerald-500/10 border-l-4 border-l-emerald-500' : 'bg-emerald-50/60 border-l-4 border-l-emerald-500') : ''"
+                    >
+                      <td class="py-2.5 px-3">
+                        <div class="font-black" :class="isDarkMode ? 'text-white' : 'text-slate-900'">{{ cut.largeW }}×{{ cut.largeH }} mm</div>
+                        <div class="text-[10px] text-slate-400">{{ cut.cutDesc }}</div>
+                      </td>
+                      <td class="py-2.5 px-2 text-center font-black text-purple-600 dark:text-purple-400 text-xs">
+                        {{ cut.cutCount }}
+                      </td>
+                      <td class="py-2.5 px-2">
+                        <div class="flex items-center gap-1.5">
+                          <div class="w-10 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                            <div class="h-full bg-purple-600 rounded-full" :style="{ width: Math.min(100, cut.cutUtilPct) + '%' }"></div>
+                          </div>
+                          <span class="font-bold text-[10px]" :class="isDarkMode ? 'text-slate-200' : 'text-slate-700'">{{ cut.cutUtilPct }}%</span>
+                        </div>
+                      </td>
+                      <td class="py-2.5 px-2 text-right">
+                        <div class="font-bold" :class="isDarkMode ? 'text-white' : 'text-slate-900'">{{ formatVnd(cut.largeSheetsNeeded) }} tờ</div>
+                        <div class="text-[10px] text-slate-400">{{ formatVnd(cut.paper.totalPaperCost) }}đ</div>
+                      </td>
+                      <td class="py-2.5 px-3 text-center">
+                        <span
+                          v-if="cIdx === 0"
+                          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-purple-600 text-white whitespace-nowrap"
+                        >
+                          ★ Tốt nhất
+                        </span>
+                        <span
+                          v-else
+                          class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        >
+                          OK
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -653,42 +806,7 @@
             </div>
           </div>
 
-          <!-- Bảng Top phương án tối ưu (click để chuyển phương án) -->
-          <div
-            v-if="result.topOptions.length > 1"
-            class="rounded-2xl border p-4 space-y-2.5"
-            :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
-          >
-            <div class="flex items-center justify-between text-xs font-black uppercase tracking-wider text-blue-500">
-              <span>Top {{ result.topOptions.length }} phương án máy & kỹ thuật tốt nhất</span>
-              <span class="text-[10px] font-normal text-slate-400">Đã quét {{ formatVnd(result.totalCandidatesEvaluated) }} tổ hợp</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                v-for="(opt, idx) in result.topOptions"
-                :key="opt.key"
-                type="button"
-                @click="selectedOptionKey = opt.key"
-                class="p-2.5 rounded-xl border text-left text-[11px] transition-all cursor-pointer"
-                :class="activeOption.key === opt.key
-                  ? 'border-emerald-500 bg-emerald-500/10'
-                  : (isDarkMode ? 'border-[#2E3A47] bg-[#24303F]/40 hover:border-slate-500' : 'border-slate-200 bg-slate-50 hover:border-slate-300')"
-              >
-                <div class="flex items-center justify-between font-bold">
-                  <span :class="isDarkMode ? 'text-white' : 'text-slate-900'">
-                    #{{ idx + 1 }} {{ opt.machineName }}
-                  </span>
-                  <span v-if="idx === 0" class="px-1.5 py-0.5 rounded text-[9px] bg-emerald-500 text-white font-black">RẺ NHẤT</span>
-                </div>
-                <div class="text-[10px] text-slate-400 mt-0.5">
-                  {{ opt.methodLabel }} • {{ opt.sheetW }}×{{ opt.sheetH }} ({{ opt.fitCount }} con)
-                </div>
-                <div class="font-black mt-1" :class="activeOption.key === opt.key ? 'text-emerald-500' : (isDarkMode ? 'text-slate-200' : 'text-slate-800')">
-                  Vốn: {{ formatVnd(opt.costs.totalCost) }} đ • Bán: {{ formatVnd(opt.costs.sellingPriceWithVat) }} đ
-                </div>
-              </button>
-            </div>
-          </div>
+          <!-- (Đã hiển thị Top phương án ngay trong bảng Khổ Bình Tối Ưu phía trên) -->
         </template>
       </div>
     </div>
