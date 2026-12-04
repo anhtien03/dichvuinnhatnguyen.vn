@@ -22,18 +22,6 @@
       <div class="flex items-center gap-2 flex-wrap">
         <button
           type="button"
-          @click="finishingPanelRef?.openConfigModal()"
-          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer"
-          :class="isDarkMode
-            ? 'bg-[#1C2434] border-[#2E3A47] text-purple-400 hover:border-purple-400/60'
-            : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'"
-        >
-          <SlidersHorizontal class="w-4 h-4" />
-          <span>Bảng Giá Thành Phẩm</span>
-        </button>
-
-        <button
-          type="button"
           @click="copyZaloQuote"
           :disabled="!activeOption"
           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
@@ -346,18 +334,6 @@
                 <input v-model.number="form.dieCutMinFee" type="number" step="10000" min="0" class="w-full text-xs rounded-lg px-2 py-1 border" :class="inputClass" />
               </div>
             </div>
-          </div>
-
-          <!-- Thành phẩm từ Bảng giá thành phẩm -->
-          <div class="pt-2 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
-            <FinishingCatalogPanel
-              ref="finishingPanelRef"
-              :qty="form.qty"
-              :print-sheets="activeOption?.totalPrintSheets || 100"
-              :sheet-area-m2="activeOption ? (activeOption.sheetW / 1000) * (activeOption.sheetH / 1000) : 0.25"
-              :is-dark-mode="isDarkMode"
-              @update:items="form.catalogFinishingItems = $event"
-            />
           </div>
 
           <!-- Phí khác + Lợi nhuận + VAT -->
@@ -815,8 +791,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { Printer, Copy, Check, RotateCcw, Layers, FileText, Scissors, SlidersHorizontal } from 'lucide-vue-next'
-import FinishingCatalogPanel from '../../components/admin/FinishingCatalogPanel.vue'
+import { Printer, Copy, Check, RotateCcw, Layers, FileText, Scissors } from 'lucide-vue-next'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
   DEFAULT_MACHINE_PROFILES,
@@ -837,7 +812,6 @@ const inputClass = computed(() =>
 
 const copiedQuote = ref(false)
 const selectedOptionKey = ref(null)
-const finishingPanelRef = ref(null)
 
 function createDefaultForm() {
   return {
@@ -876,7 +850,6 @@ function createDefaultForm() {
     dieCutMinFee: 150000,
     otherFeeLabel: 'Thiết kế / Gia công khác',
     otherFee: 0,
-    catalogFinishingItems: [],
     profitPct: 20,
     profitMode: 'markup',
     vatPct: 8
@@ -917,8 +890,7 @@ const engineInput = computed(() => ({
     dieCutPassRate: form.dieCutPassRate,
     dieCutMinFee: form.dieCutMinFee,
     otherFeeLabel: form.otherFeeLabel,
-    otherFee: form.otherFee,
-    catalogFinishingItems: form.catalogFinishingItems
+    otherFee: form.otherFee
   },
   profitPct: form.profitPct,
   profitMode: form.profitMode,
@@ -959,7 +931,6 @@ function applyProductPreset(preset) {
 function resetForm() {
   Object.assign(form, createDefaultForm())
   selectedOptionKey.value = null
-  finishingPanelRef.value?.clearAll()
 }
 
 async function copyZaloQuote() {

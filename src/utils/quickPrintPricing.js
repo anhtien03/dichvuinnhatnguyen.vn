@@ -385,23 +385,7 @@ export function calculateQuickPrintQuote(input, clickTiers = DEFAULT_CLICK_TIERS
     })
   }
 
-  // 4d. Thành phẩm chọn từ Bảng giá thành phẩm (FinishingCatalogPanel)
-  if (Array.isArray(input.catalogFinishingItems)) {
-    input.catalogFinishingItems.forEach((ci, idx) => {
-      const c = Math.max(0, Math.round(Number(ci.cost) || 0))
-      if (c > 0) {
-        extraFinishing.push({
-          key: `catalog_${ci.id}_${idx}`,
-          title: ci.name,
-          accent: 'purple',
-          detail: ci.detail || 'Tính theo bảng giá thành phẩm',
-          cost: c
-        })
-      }
-    })
-  }
-
-  // 4e. Phí khác
+  // 4d. Phí khác
   const otherFee = Math.max(0, Math.round(Number(input.otherFee) || 0))
   if (otherFee > 0) {
     extraFinishing.push({
