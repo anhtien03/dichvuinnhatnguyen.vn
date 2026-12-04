@@ -92,21 +92,23 @@ export const DEFAULT_PAPER_PRESETS = [
 ]
 
 export const SHEET_SIZE_PRESETS = [
-  { id: '32x43', label: '32 × 43 cm (Vùng in 30.5 × 41.5 | HS 1.8)', printW: 30.5, printH: 41.5, clickFactor: 1.8 },
-  { id: '33x48', label: '33 × 48 cm (Vùng in 31.5 × 46.5 | HS 1.8)', printW: 31.5, printH: 46.5, clickFactor: 1.8 },
-  { id: 'a3', label: 'A3 - 29.7 × 42 cm (Vùng in 28.5 × 40.5 | HS 1.8)', printW: 28.5, printH: 40.5, clickFactor: 1.8 },
-  { id: 'a4-plus', label: 'A4+ / Khổ trung (Vùng in 21 × 30 | HS 1.2)', printW: 21, printH: 30, clickFactor: 1.2 },
-  { id: 'a4', label: 'A4 - 21 × 29.7 cm (Vùng in 20 × 28.7 | HS 1.0)', printW: 20, printH: 28.7, clickFactor: 1.0 }
+  { id: '32x43', label: 'Khổ 32 × 43 cm / SRA3 (Vùng in 30.5 × 41.5 | HS 1.8)', printW: 30.5, printH: 41.5, clickFactor: 1.8 },
+  { id: 'a3', label: 'Khổ A3 - 29.7 × 42 cm / 420×297mm (Vùng in 29.7 × 42 | HS 2.0)', printW: 29.7, printH: 42, clickFactor: 2.0 },
+  { id: '33x48', label: 'Khổ 33 × 48 cm (Vùng in 31.5 × 46.5 | HS 2.0)', printW: 31.5, printH: 46.5, clickFactor: 2.0 },
+  { id: 'a4-bleed', label: 'Khổ A4 tràn lề / 23 × 33 cm (Vùng in 21.5 × 30.5 | HS 1.2)', printW: 21.5, printH: 30.5, clickFactor: 1.2 },
+  { id: 'a4', label: 'Khổ A4 không tràn lề - 21 × 29.7 cm (Vùng in 21 × 29.7 | HS 1.0)', printW: 21, printH: 29.7, clickFactor: 1.0 },
+  { id: 'long-33x66', label: 'Khổ dài 33 × 66 cm (Vùng in 31.5 × 64.5 | HS 3.0)', printW: 31.5, printH: 64.5, clickFactor: 3.0 }
 ]
 
 export const PRODUCT_SIZE_PRESETS = [
-  { label: 'Namecard (5.4 × 9 cm)', w: 5.4, h: 9 },
-  { label: 'Thẻ nhỏ / Tem (5 × 9 cm)', w: 5, h: 9 },
-  { label: 'Tem tròn/vuông (5 × 5 cm)', w: 5, h: 5 },
-  { label: 'Tờ rơi A6 (10.5 × 14.8 cm)', w: 10.5, h: 14.8 },
-  { label: 'Tờ rơi A5 (14.8 × 21 cm)', w: 14.8, h: 21 },
-  { label: 'Tờ rơi A4 (21 × 29.7 cm)', w: 21, h: 29.7 },
-  { label: 'Voucher (7 × 18 cm)', w: 7, h: 18 }
+  { label: 'Namecard (5.4 × 9 cm)', w: 5.4, h: 9, sheetSizeId: '32x43' },
+  { label: 'Thẻ nhỏ / Tem (5 × 9 cm)', w: 5, h: 9, sheetSizeId: '32x43' },
+  { label: 'Tem tròn/vuông (5 × 5 cm)', w: 5, h: 5, sheetSizeId: '32x43' },
+  { label: 'Tờ rơi A6 (10.5 × 14.8 cm)', w: 10.5, h: 14.8, sheetSizeId: '32x43' },
+  { label: 'Tờ rơi A5 (14.8 × 21 cm)', w: 14.8, h: 21, sheetSizeId: '32x43' },
+  { label: 'Tờ rơi A4 (21 × 29.7 cm)', w: 21, h: 29.7, sheetSizeId: 'a4-bleed' },
+  { label: 'Poster / Menu A3 (29.7 × 42 cm)', w: 29.7, h: 42, sheetSizeId: 'a3' },
+  { label: 'Voucher (7 × 18 cm)', w: 7, h: 18, sheetSizeId: '32x43' }
 ]
 
 /**
@@ -241,7 +243,7 @@ export function calculateQuickPrintQuote(input, clickTiers = DEFAULT_CLICK_TIERS
     const lamMode = input.laminationMode === 'sheet' ? 'sheet' : 'click'
     const lamPrice = Math.max(0, Number(input.laminationPricePerSheet) || 0)
     const lamMin = Math.max(0, Number(input.laminationMinPrice) || 0)
-    const lamClicks = Number((totalPrintSheets * lamSides * clickFactor).toFixed(1))
+    const lamClicks = Math.ceil(totalPrintSheets * clickFactor) * lamSides
     const lamRaw = lamMode === 'click'
       ? Math.round(lamClicks * lamPrice)
       : Math.round(totalPrintSheets * lamSides * lamPrice)

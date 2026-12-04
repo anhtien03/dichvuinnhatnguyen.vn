@@ -1068,6 +1068,13 @@ function onPaperPresetChange() {
 function applySizePreset(preset) {
   form.itemW = preset.w
   form.itemH = preset.h
+  if (preset.sheetSizeId) {
+    form.sheetSizeId = preset.sheetSizeId
+    const sheet = SHEET_SIZE_PRESETS.find(s => s.id === preset.sheetSizeId)
+    if (sheet) {
+      form.clickFactor = sheet.clickFactor
+    }
+  }
 }
 
 function getTierBreakdown(tierId) {
