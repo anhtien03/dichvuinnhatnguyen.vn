@@ -347,6 +347,109 @@
             </div>
           </div>
         </div>
+
+        <!-- REVIEW SƠ ĐỒ BÌNH TEM TRỰC QUAN (SVG) -->
+        <div
+          class="rounded-2xl border p-4 sm:p-5 space-y-3"
+          :class="isDarkMode ? 'bg-[#18202E] border-[#2E3A47]' : 'bg-slate-50/80 border-slate-200'"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-black uppercase tracking-wider text-emerald-500 flex items-center gap-1.5">
+                <Eye class="w-4 h-4" />
+                <span>Review Sơ Đồ Bình Tem Tối Ưu Trên 1 Tờ ({{ activeAdvSheet.sheet.label }})</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">
+                {{ advLayoutPreview.strategyLabel }} • Vùng bế {{ advLayoutPreview.uW }}×{{ advLayoutPreview.uH }} mm • Tận dụng {{ advLayoutPreview.utilPct }}% diện tích tờ
+              </p>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] font-bold">
+              <span class="px-2.5 py-1 rounded-lg bg-orange-500/15 text-orange-500">
+                {{ advLayoutPreview.count }} tem / tờ
+              </span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                Khổ {{ advLayoutPreview.sheetW }}×{{ advLayoutPreview.sheetH }} mm
+              </span>
+            </div>
+          </div>
+
+          <div class="flex justify-center py-2">
+            <svg
+              :viewBox="`0 0 ${advLayoutPreview.sheetW} ${advLayoutPreview.sheetH}`"
+              class="w-full max-w-[380px] max-h-[460px] rounded-lg shadow-md border bg-white"
+              :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-300'"
+            >
+              <!-- Nền tờ giấy -->
+              <rect x="0" y="0" :width="advLayoutPreview.sheetW" :height="advLayoutPreview.sheetH" fill="#ffffff" />
+
+              <!-- 4 dấu mắt đọc máy bế (Registration marks) -->
+              <g fill="#1e293b">
+                <rect x="3" y="3" width="3" height="3" />
+                <rect :x="advLayoutPreview.sheetW - 6" y="3" width="3" height="3" />
+                <rect x="3" :y="advLayoutPreview.sheetH - 6" width="3" height="3" />
+                <rect :x="advLayoutPreview.sheetW - 6" :y="advLayoutPreview.sheetH - 6" width="3" height="3" />
+              </g>
+
+              <!-- Vùng bế an toàn (chừa lề 4 cạnh) -->
+              <rect
+                :x="advLayoutPreview.margins.left"
+                :y="advLayoutPreview.margins.top"
+                :width="advLayoutPreview.uW"
+                :height="advLayoutPreview.uH"
+                fill="#f8fafc"
+                stroke="#10b981"
+                stroke-width="1"
+                stroke-dasharray="4 3"
+              />
+
+              <!-- Các con tem -->
+              <template v-if="advLayoutPreview.shape === 'circle'">
+                <circle
+                  v-for="(it, idx) in advLayoutPreview.items"
+                  :key="idx"
+                  :cx="it.cx"
+                  :cy="it.cy"
+                  :r="it.rx"
+                  fill="#ffedd5"
+                  stroke="#ea580c"
+                  stroke-width="0.9"
+                />
+              </template>
+              <template v-else-if="advLayoutPreview.shape === 'oval'">
+                <ellipse
+                  v-for="(it, idx) in advLayoutPreview.items"
+                  :key="idx"
+                  :cx="it.cx"
+                  :cy="it.cy"
+                  :rx="it.rx"
+                  :ry="it.ry"
+                  fill="#ffedd5"
+                  stroke="#ea580c"
+                  stroke-width="0.9"
+                />
+              </template>
+              <template v-else>
+                <rect
+                  v-for="(it, idx) in advLayoutPreview.items"
+                  :key="idx"
+                  :x="it.x"
+                  :y="it.y"
+                  :width="it.w"
+                  :height="it.h"
+                  :rx="advLayoutPreview.shape === 'complex' ? 4 : 1.2"
+                  fill="#ffedd5"
+                  stroke="#ea580c"
+                  stroke-width="0.9"
+                  :stroke-dasharray="advLayoutPreview.shape === 'complex' ? '3 1.5' : undefined"
+                />
+              </template>
+            </svg>
+          </div>
+
+          <p v-if="advLayoutPreview.truncated" class="text-[10px] text-center text-amber-500">
+            * Số lượng tem quá lớn ({{ advLayoutPreview.count }} tem/tờ), sơ đồ hiển thị minh họa 600 tem đầu tiên để giữ mượt trình duyệt.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -917,7 +1020,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { Sticker, BarChart3, Copy, Check, RotateCcw, Layers, Sparkles, Percent, X } from 'lucide-vue-next'
+import { Sticker, BarChart3, Copy, Check, RotateCcw, Layers, Sparkles, Percent, Eye, X } from 'lucide-vue-next'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
   DECAL_MATERIALS,
@@ -933,6 +1036,7 @@ import {
   resetStickerTiers,
   calculateStickerQuote,
   calculateAdvancedStickerAllSheets,
+  generateStickerLayout,
   buildMilestoneTable,
   formatVnd
 } from '../../utils/stickerPricing'
@@ -985,6 +1089,22 @@ const activeAdvSheet = computed(() => {
     if (found) return found
   }
   return advAllResults.value.best
+})
+
+const advLayoutPreview = computed(() => {
+  const sheet = activeAdvSheet.value.sheet
+  return generateStickerLayout({
+    sheetW: sheet.widthMm,
+    sheetH: sheet.heightMm,
+    marginTop: advForm.marginTop,
+    marginBottom: advForm.marginBottom,
+    marginLeft: advForm.marginLeft,
+    marginRight: advForm.marginRight,
+    w: advForm.w,
+    h: advForm.h,
+    gap: advForm.gapMm,
+    shape: advForm.shape
+  })
 })
 
 function setAdvShape(sh) {

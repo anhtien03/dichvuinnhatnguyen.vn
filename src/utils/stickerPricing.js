@@ -445,3 +445,189 @@ export function calculateAdvancedStickerAllSheets(input) {
   }
 }
 
+/**
+ * Sinh tọa độ trực quan (mm) để vẽ SVG Review sơ đồ bình tem tối ưu nhất trên 1 tờ giấy
+ */
+export function generateStickerLayout({
+  sheetW = 330,
+  sheetH = 483,
+  marginTop = 8,
+  marginBottom = 8,
+  marginLeft = 8,
+  marginRight = 8,
+  w = 30,
+  h = 30,
+  gap = 2,
+  shape = 'circle',
+  maxRenderItems = 600
+}) {
+  const sw = Math.max(50, Number(sheetW) || 330)
+  const sh = Math.max(50, Number(sheetH) || 483)
+  const mt = Math.max(0, Number(marginTop) || 0)
+  const mb = Math.max(0, Number(marginBottom) || 0)
+  const ml = Math.max(0, Number(marginLeft) || 0)
+  const mr = Math.max(0, Number(marginRight) || 0)
+  const iw = Math.max(3, Number(w) || 30)
+  const ih = shape === 'circle' || shape === 'square' ? iw : Math.max(3, Number(h) || 30)
+  const g = Math.max(0, Number(gap) || 0)
+
+  const uW = Math.max(1, sw - ml - mr)
+  const uH = Math.max(1, sh - mt - mb)
+
+  const candidates = []
+
+  // 1. Lưới thẳng
+  const c1 = Math.floor((uW + g) / (iw + g))
+  const r1 = Math.floor((uH + g) / (ih + g))
+  if (c1 > 0 && r1 > 0) {
+    candidates.push({
+      strategy: 'grid',
+      strategyLabel: `Lưới thẳng (${c1} × ${r1})`,
+      count: c1 * r1,
+      build: () => {
+        const items = []
+        const usedW = c1 * iw + (c1 - 1) * g
+        const usedH = r1 * ih + (r1 - 1) * g
+        const ox = ml + (uW - usedW) / 2
+        const oy = mt + (uH - usedH) / 2
+        for (let r = 0; r < r1; r++) {
+          for (let c = 0; c < c1; c++) {
+            if (items.length >= maxRenderItems) return items
+            const x = ox + c * (iw + g)
+            const y = oy + r * (ih + g)
+            items.push({ x, y, w: iw, h: ih, cx: x + iw / 2, cy: y + ih / 2, rx: iw / 2, ry: ih / 2 })
+          }
+        }
+        return items
+      }
+    })
+  }
+
+  // 2. Lưới xoay 90°
+  if (iw !== ih) {
+    const c2 = Math.floor((uW + g) / (ih + g))
+    const r2 = Math.floor((uH + g) / (iw + g))
+    if (c2 > 0 && r2 > 0) {
+      candidates.push({
+        strategy: 'grid-rotated',
+        strategyLabel: `Lưới xoay 90° (${c2} × ${r2})`,
+        count: c2 * r2,
+        build: () => {
+          const items = []
+          const usedW = c2 * ih + (c2 - 1) * g
+          const usedH = r2 * iw + (r2 - 1) * g
+          const ox = ml + (uW - usedW) / 2
+          const oy = mt + (uH - usedH) / 2
+          for (let r = 0; r < r2; r++) {
+            for (let c = 0; c < c2; c++) {
+              if (items.length >= maxRenderItems) return items
+              const x = ox + c * (ih + g)
+              const y = oy + r * (iw + g)
+              items.push({ x, y, w: ih, h: iw, cx: x + ih / 2, cy: y + iw / 2, rx: ih / 2, ry: iw / 2 })
+            }
+          }
+          return items
+        }
+      })
+    }
+  }
+
+  // 3. Xếp tổ ong (Hexagonal packing) cho tem hình tròn
+  if (shape === 'circle' && uW >= iw && uH >= iw) {
+    const stepX = iw + g
+    const stepY = stepX * 0.8660254
+
+    // Hướng A: hàng ngang
+    const rowsA = Math.floor((uH - iw) / stepY) + 1
+    const colsEvenA = Math.floor((uW + g) / stepX)
+    const colsOddA = Math.floor((uW - stepX / 2 + g) / stepX)
+    let countA = 0
+    for (let r = 0; r < rowsA; r++) countA += r % 2 === 0 ? Math.max(0, colsEvenA) : Math.max(0, colsOddA)
+    if (countA > 0) {
+      candidates.push({
+        strategy: 'hex-row',
+        strategyLabel: `Xếp tổ ong ngang (${rowsA} hàng)`,
+        count: countA,
+        build: () => {
+          const items = []
+          const usedH = iw + (rowsA - 1) * stepY
+          const oy = mt + (uH - usedH) / 2
+          const usedW = colsEvenA * iw + Math.max(0, colsEvenA - 1) * g
+          const ox = ml + (uW - usedW) / 2
+          for (let r = 0; r < rowsA; r++) {
+            const cols = r % 2 === 0 ? colsEvenA : colsOddA
+            const rowOffsetX = r % 2 === 0 ? 0 : stepX / 2
+            for (let c = 0; c < cols; c++) {
+              if (items.length >= maxRenderItems) return items
+              const x = ox + rowOffsetX + c * stepX
+              const y = oy + r * stepY
+              items.push({ x, y, w: iw, h: iw, cx: x + iw / 2, cy: y + iw / 2, rx: iw / 2, ry: iw / 2 })
+            }
+          }
+          return items
+        }
+      })
+    }
+
+    // Hướng B: cột dọc
+    const colsB = Math.floor((uW - iw) / stepY) + 1
+    const rowsEvenB = Math.floor((uH + g) / stepX)
+    const rowsOddB = Math.floor((uH - stepX / 2 + g) / stepX)
+    let countB = 0
+    for (let c = 0; c < colsB; c++) countB += c % 2 === 0 ? Math.max(0, rowsEvenB) : Math.max(0, rowsOddB)
+    if (countB > 0) {
+      candidates.push({
+        strategy: 'hex-col',
+        strategyLabel: `Xếp tổ ong dọc (${colsB} cột)`,
+        count: countB,
+        build: () => {
+          const items = []
+          const usedW = iw + (colsB - 1) * stepY
+          const ox = ml + (uW - usedW) / 2
+          const usedH = rowsEvenB * iw + Math.max(0, rowsEvenB - 1) * g
+          const oy = mt + (uH - usedH) / 2
+          for (let c = 0; c < colsB; c++) {
+            const rows = c % 2 === 0 ? rowsEvenB : rowsOddB
+            const colOffsetY = c % 2 === 0 ? 0 : stepX / 2
+            for (let r = 0; r < rows; r++) {
+              if (items.length >= maxRenderItems) return items
+              const x = ox + c * stepY
+              const y = oy + colOffsetY + r * stepX
+              items.push({ x, y, w: iw, h: iw, cx: x + iw / 2, cy: y + iw / 2, rx: iw / 2, ry: iw / 2 })
+            }
+          }
+          return items
+        }
+      })
+    }
+  }
+
+  candidates.sort((a, b) => b.count - a.count)
+  const best = candidates[0] || {
+    strategy: 'single',
+    strategyLabel: '1 con/tờ',
+    count: 1,
+    build: () => [{ x: ml, y: mt, w: Math.min(iw, uW), h: Math.min(ih, uH), cx: ml + Math.min(iw, uW) / 2, cy: mt + Math.min(ih, uH) / 2, rx: Math.min(iw, uW) / 2, ry: Math.min(ih, uH) / 2 }]
+  }
+
+  const singleArea = shape === 'circle' || shape === 'oval'
+    ? Math.PI * (iw / 2) * (ih / 2)
+    : iw * ih
+  const utilPct = Number(Math.min(100, ((best.count * singleArea) / (sw * sh)) * 100).toFixed(1))
+
+  return {
+    sheetW: sw,
+    sheetH: sh,
+    uW,
+    uH,
+    margins: { top: mt, bottom: mb, left: ml, right: mr },
+    shape,
+    count: best.count,
+    strategy: best.strategy,
+    strategyLabel: best.strategyLabel,
+    utilPct,
+    truncated: best.count > maxRenderItems,
+    items: best.build()
+  }
+}
+
