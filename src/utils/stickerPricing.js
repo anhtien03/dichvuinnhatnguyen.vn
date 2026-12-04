@@ -48,7 +48,7 @@ export const CUTTER_MACHINE_PRESETS = {
   graphtec: {
     id: 'graphtec',
     name: 'GRAPHTEC',
-    margins: { top: 15, bottom: 20, left: 10, right: 10 },
+    margins: { top: 22, bottom: 35, left: 20, right: 20 },
     dieCutRatePerSheet: 1200
   },
   custom: {
@@ -59,15 +59,39 @@ export const CUTTER_MACHINE_PRESETS = {
   }
 }
 
+/** Hệ số click A4 theo chiều dài tờ (mm) — dùng cho các khổ riêng của từng loại decal */
+export function clickFactorForSheet(heightMm) {
+  const h = Math.max(Number(heightMm) || 0, 0)
+  if (h <= 330) return 1.2
+  if (h <= 360) return 1.5
+  if (h <= 390) return 1.8
+  if (h <= 430) return 2.0
+  return 2.1
+}
+
+function fixedSheet(wCm, hCm) {
+  const widthMm = Math.round(wCm * 10)
+  const heightMm = Math.round(hCm * 10)
+  return { id: `${wCm}x${hCm}`, label: `${wCm}x${hCm}cm`, widthMm, heightMm, clickFactor: clickFactorForSheet(heightMm) }
+}
+
+/**
+ * Loại decal. Nếu có `sheets` => chỉ bình trên đúng khổ giấy riêng của loại decal đó;
+ * nếu không => bình tự động trên 5 khổ chuẩn (ADVANCED_STICKER_SHEETS).
+ */
 export const ADVANCED_DECAL_TYPES = [
   { id: 'nhua_mo_nmst', name: 'Decal Nhựa mờ NMST (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
-  { id: 'nhua_sua', name: 'Decal Nhựa sữa (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
-  { id: 'nhua_trong', name: 'Decal Nhựa trong (5 khổ giấy)', ratePerM2: 26500, allowWhiteInk: true },
-  { id: 'giay_de_vang', name: 'Decal Giấy đế vàng/trắng (5 khổ giấy)', ratePerM2: 14500, allowWhiteInk: false },
-  { id: 'kraft', name: 'Decal Kraft (5 khổ giấy)', ratePerM2: 16500, allowWhiteInk: true },
-  { id: 'xi_bac', name: 'Decal Xi bạc (5 khổ giấy)', ratePerM2: 32000, allowWhiteInk: true },
-  { id: 'bay_mau', name: 'Decal 7 màu Hologram (5 khổ giấy)', ratePerM2: 38000, allowWhiteInk: true },
-  { id: 'vo_bao_hanh', name: 'Decal Vỡ bảo hành (5 khổ giấy)', ratePerM2: 85000, allowWhiteInk: false }
+  { id: 'giay_33x39', name: 'Decal giấy 33x39', ratePerM2: 14500, allowWhiteInk: false, sheets: [fixedSheet(33, 39)] },
+  { id: 'nhua_duc_33x39', name: 'Decal nhựa đục 33x39', ratePerM2: 25370, allowWhiteInk: false, sheets: [fixedSheet(33, 39)] },
+  { id: 'nhua_bong_27x48', name: 'Decal nhựa bóng 27x48.5', ratePerM2: 25370, allowWhiteInk: false, sheets: [fixedSheet(27, 48.5)] },
+  { id: 'nhua_trong_33x39', name: 'Decal nhựa trong 33x39', ratePerM2: 26500, allowWhiteInk: true, sheets: [fixedSheet(33, 39)] },
+  { id: 'xi_bong_33x39', name: 'Decal xi bóng 33x39', ratePerM2: 32000, allowWhiteInk: true, sheets: [fixedSheet(33, 39)] },
+  { id: 'kraft_32x35', name: 'Decal giấy Kraft 32x35.3', ratePerM2: 16500, allowWhiteInk: true, sheets: [fixedSheet(32, 35.3)] },
+  { id: 'bay_mau_26x36', name: 'Decal 7 màu 26.5x36', ratePerM2: 38000, allowWhiteInk: true, sheets: [fixedSheet(26.5, 36)] },
+  { id: 'xi_bac_bong_32x35', name: 'Decal xi bạc bóng 32x35.6', ratePerM2: 32000, allowWhiteInk: true, sheets: [fixedSheet(32, 35.6)] },
+  { id: 'xi_bac_mo_32x33', name: 'Decal xi bạc mờ 32x33', ratePerM2: 32000, allowWhiteInk: true, sheets: [fixedSheet(32, 33)] },
+  { id: 'xi_vang_32x35', name: 'Decal xi vàng 32.6x35.5', ratePerM2: 34000, allowWhiteInk: true, sheets: [fixedSheet(32.6, 35.5)] },
+  { id: 'vo_deo_32x35', name: 'Decal vỡ dẻo 32x35.3', ratePerM2: 85000, allowWhiteInk: false, sheets: [fixedSheet(32, 35.3)] }
 ]
 
 export const ADVANCED_LAMINATION_TYPES = [
@@ -491,7 +515,8 @@ export function calculateAdvancedStickerAllSheets(input) {
   const cutter = CUTTER_MACHINE_PRESETS[input.machineId] || CUTTER_MACHINE_PRESETS.avitech
   const vatRate = input.vatRate != null ? Number(input.vatRate) : 8
 
-  const results = ADVANCED_STICKER_SHEETS.map(sheet => {
+  const sheetList = Array.isArray(decal.sheets) && decal.sheets.length ? decal.sheets : ADVANCED_STICKER_SHEETS
+  const results = sheetList.map(sheet => {
     const layout = generateStickerLayout(
       { ...input, sheetW: sheet.widthMm, sheetH: sheet.heightMm, gap: input.gapMm },
       { withItems: false }

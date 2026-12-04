@@ -14,7 +14,7 @@
             Công Cụ Bình & Tính Giá Tem Nhãn Nâng Cao
           </h1>
           <p class="text-xs text-slate-400 mt-0.5">
-            Tự động bình 5 khổ decal • Chừa lề chuẩn máy bế AVITECH / GRAPHTEC • Đồng bộ bảng Click A4 • Sơ đồ review trực quan
+            Tự động bình theo khổ của từng loại decal • Chừa lề chuẩn máy bế AVITECH / GRAPHTEC • Đồng bộ bảng Click A4 • Sơ đồ review trực quan
           </p>
         </div>
       </div>
@@ -230,7 +230,7 @@
       :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
     >
       <div class="text-xs font-black uppercase tracking-wider text-orange-500">
-        KẾT QUẢ BÌNH TỰ ĐỘNG THAM KHẢO (5 KHỔ GIẤY)
+        KẾT QUẢ BÌNH TỰ ĐỘNG THAM KHẢO ({{ advAllResults.sheets.length > 1 ? `${advAllResults.sheets.length} KHỔ GIẤY` : `KHỔ ${advAllResults.sheets[0].sheet.label.toUpperCase()}` }})
       </div>
 
       <!-- 5 Sheet Tabs -->
