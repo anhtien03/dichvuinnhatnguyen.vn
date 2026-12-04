@@ -242,35 +242,19 @@
           </div>
         </div>
 
-        <!-- CARD 3: BIÊN ĐỘ, PHỤ THU & KHUYẾN MÃI -->
+        <!-- CARD 3: PHỤ THU & KHUYẾN MÃI -->
         <div
           class="rounded-2xl border p-5 space-y-3.5 shadow-sm"
           :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
         >
           <h2 class="text-xs font-black uppercase tracking-wider text-brand-gold flex items-center gap-2 border-b pb-2.5" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
             <Percent class="w-4 h-4" />
-            <span>3. Biên Độ Giá, Phụ Thu & Giảm Giá</span>
+            <span>3. Phụ Thu & Giảm Giá</span>
           </h2>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-[10px] font-semibold text-slate-400">Biên độ tăng giá (%)</label>
-                <button
-                  type="button"
-                  @click="form.markupPct = form.markupPct === 10 ? 0 : 10"
-                  class="text-[10px] font-bold text-blue-500 hover:underline cursor-pointer"
-                >
-                  {{ form.markupPct === 10 ? 'Về 0%' : '+10%' }}
-                </button>
-              </div>
-              <input v-model.number="form.markupPct" type="number" step="1" class="w-full text-xs font-bold rounded-xl px-3 py-2 border" :class="inputClass" />
-            </div>
-
-            <div>
-              <label class="block text-[10px] font-semibold text-slate-400 mb-1">Mã giảm giá (%)</label>
-              <input v-model.number="form.discountPct" type="number" min="0" max="100" step="1" class="w-full text-xs font-bold rounded-xl px-3 py-2 border" :class="inputClass" />
-            </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-400 mb-1">Mã giảm giá (%)</label>
+            <input v-model.number="form.discountPct" type="number" min="0" max="100" step="1" class="w-full text-xs font-bold rounded-xl px-3 py-2 border" :class="inputClass" />
           </div>
 
           <div class="space-y-1.5 pt-1 text-xs">
@@ -684,7 +668,6 @@ function createDefaultForm() {
     laminationId: 'matte',
     whiteInkEnabled: false,
     whiteInkFeePerSheet: 0,
-    markupPct: 0,
     discountPct: 0,
     multiDesignSurcharge: false,
     variableDataSurcharge: false,

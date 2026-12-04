@@ -212,13 +212,11 @@ export function calculateStickerQuote(input, tiers = DEFAULT_STICKER_TIERS) {
     printRes.basePrintWithVat + decalCost + laminationCost + smallCutFee + whiteInkCost
   )
 
-  // Hệ số điều chỉnh tùy chọn (biên độ tăng giá %, nhiều mẫu +20%, mã biến đổi +20%, đen trắng -15%)
-  const markupPct = Number(input.markupPct || 0)
+  // Hệ số điều chỉnh tùy chọn (nhiều mẫu +20%, mã biến đổi +20%, đen trắng -15%)
   let adjustedSubtotal = rawSubtotal
   if (input.multiDesignSurcharge) adjustedSubtotal = Math.round(adjustedSubtotal * 1.2)
   if (input.variableDataSurcharge) adjustedSubtotal = Math.round(adjustedSubtotal * 1.2)
   if (input.blackWhiteDiscount) adjustedSubtotal = Math.round(adjustedSubtotal * 0.85)
-  if (markupPct !== 0) adjustedSubtotal = Math.round(adjustedSubtotal * (1 + markupPct / 100))
 
   // Bước 4: Đơn giá/tem làm tròn lên số nguyên; Tổng tiền = Đơn giá × Q
   const unitPrice = Math.ceil(adjustedSubtotal / qty)
