@@ -271,3 +271,177 @@ export function buildMilestoneTable(input, milestones = QUICK_MILESTONES, tiers 
 export function formatVnd(amount) {
   return new Intl.NumberFormat('vi-VN').format(Math.round(Number(amount) || 0))
 }
+
+// ============================================================================
+// CHẾ ĐỘ NÂNG CAO: BÌNH TEM NHÃN 5 KHỔ GIẤY + MÁY BẾ (AVITECH / GRAPHTEC)
+// ============================================================================
+
+export const ADVANCED_STICKER_SHEETS = [
+  { id: '33x48.3', label: '33x48.3', widthMm: 330, heightMm: 483, clickFactor: 2.1 },
+  { id: '32x36', label: '32x36cm', widthMm: 320, heightMm: 360, clickFactor: 1.5 },
+  { id: '33x36', label: '33x36cm', widthMm: 330, heightMm: 360, clickFactor: 1.5 },
+  { id: '33x43', label: '33x43cm', widthMm: 330, heightMm: 430, clickFactor: 2.0 },
+  { id: '32x33', label: '32x33', widthMm: 320, heightMm: 330, clickFactor: 1.2 }
+]
+
+export const CUTTER_MACHINE_PRESETS = {
+  avitech: {
+    id: 'avitech',
+    name: 'AVITECH',
+    margins: { top: 8, bottom: 8, left: 8, right: 8 },
+    dieCutRatePerSheet: 750
+  },
+  graphtec: {
+    id: 'graphtec',
+    name: 'GRAPHTEC',
+    margins: { top: 15, bottom: 20, left: 10, right: 10 },
+    dieCutRatePerSheet: 1200
+  },
+  custom: {
+    id: 'custom',
+    name: 'Tùy chỉnh',
+    margins: { top: 8, bottom: 8, left: 8, right: 8 },
+    dieCutRatePerSheet: 750
+  }
+}
+
+export const ADVANCED_DECAL_TYPES = [
+  { id: 'nhua_mo_nmst', name: 'Decal Nhựa mờ NMST (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
+  { id: 'nhua_sua', name: 'Decal Nhựa sữa (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
+  { id: 'nhua_trong', name: 'Decal Nhựa trong (5 khổ giấy)', ratePerM2: 26500, allowWhiteInk: true },
+  { id: 'giay_de_vang', name: 'Decal Giấy đế vàng/trắng (5 khổ giấy)', ratePerM2: 14500, allowWhiteInk: false },
+  { id: 'kraft', name: 'Decal Kraft (5 khổ giấy)', ratePerM2: 16500, allowWhiteInk: true },
+  { id: 'xi_bac', name: 'Decal Xi bạc (5 khổ giấy)', ratePerM2: 32000, allowWhiteInk: true },
+  { id: 'bay_mau', name: 'Decal 7 màu Hologram (5 khổ giấy)', ratePerM2: 38000, allowWhiteInk: true },
+  { id: 'vo_bao_hanh', name: 'Decal Vỡ bảo hành (5 khổ giấy)', ratePerM2: 85000, allowWhiteInk: false }
+]
+
+export const ADVANCED_LAMINATION_TYPES = [
+  { id: 'none', name: 'Không', ratePerM2: 0, minFee: 0 },
+  { id: 'glossy', name: 'Cán bóng', ratePerM2: 32300, minFee: 0 },
+  { id: 'opat', name: 'OPAT', ratePerM2: 48000, minFee: 0 }
+]
+
+// Bảng giá Click A4 lũy tiến (15 bậc chuẩn xưởng)
+const ADVANCED_CLICK_TIERS = [
+  { from: 1, to: 5, price: 9800 },
+  { from: 6, to: 10, price: 5800 },
+  { from: 11, to: 50, price: 2800 },
+  { from: 51, to: 100, price: 1980 },
+  { from: 101, to: 300, price: 1780 },
+  { from: 301, to: 500, price: 1680 },
+  { from: 501, to: 1000, price: 1550 },
+  { from: 1001, to: 2000, price: 1350 },
+  { from: 2001, to: 3000, price: 1250 },
+  { from: 3001, to: 4000, price: 1150 },
+  { from: 4001, to: 5000, price: 1050 },
+  { from: 5001, to: 6000, price: 980 },
+  { from: 6001, to: 7000, price: 880 },
+  { from: 7001, to: 10000, price: 780 },
+  { from: 10001, to: null, price: 680 }
+]
+
+function calcProgressiveClick(clicks) {
+  let total = 0
+  for (const t of ADVANCED_CLICK_TIERS) {
+    if (clicks < t.from) break
+    const upper = t.to == null ? clicks : Math.min(clicks, t.to)
+    const count = Math.max(0, upper - t.from + 1)
+    total += count * t.price
+  }
+  return Math.round(total)
+}
+
+function packHexCircles(uW, uH, d, gap) {
+  const stepX = d + gap
+  const stepY = stepX * 0.8660254
+  if (uW < d || uH < d) return 0
+
+  function countDir(w, h) {
+    const rows = Math.floor((h - d) / stepY) + 1
+    const colsEven = Math.floor((w + gap) / stepX)
+    const colsOdd = Math.floor((w - stepX / 2 + gap) / stepX)
+    let sum = 0
+    for (let r = 0; r < rows; r++) {
+      sum += r % 2 === 0 ? Math.max(0, colsEven) : Math.max(0, colsOdd)
+    }
+    return sum
+  }
+
+  return Math.max(countDir(uW, uH), countDir(uH, uW))
+}
+
+function packItemsOnSheet(uW, uH, w, h, gap, shape) {
+  if (uW <= 0 || uH <= 0 || w <= 0 || h <= 0) return 1
+  const n1 = Math.floor((uW + gap) / (w + gap)) * Math.floor((uH + gap) / (h + gap))
+  const n2 = Math.floor((uW + gap) / (h + gap)) * Math.floor((uH + gap) / (w + gap))
+  let best = Math.max(n1, n2)
+  if (shape === 'circle') {
+    best = Math.max(best, packHexCircles(uW, uH, w, gap))
+  }
+  return Math.max(1, best)
+}
+
+export function calculateAdvancedStickerAllSheets(input) {
+  const qty = Math.max(1, Math.floor(Number(input.qty) || 1))
+  const shape = input.shape || 'circle'
+  const w = Math.max(3, Number(input.w) || 30)
+  const h = shape === 'circle' || shape === 'square' ? w : Math.max(3, Number(input.h) || 30)
+  const gap = Math.max(0, Number(input.gapMm ?? 2))
+
+  const mTop = Math.max(0, Number(input.marginTop ?? 8))
+  const mBottom = Math.max(0, Number(input.marginBottom ?? 8))
+  const mLeft = Math.max(0, Number(input.marginLeft ?? 8))
+  const mRight = Math.max(0, Number(input.marginRight ?? 8))
+
+  const decal = ADVANCED_DECAL_TYPES.find(d => d.id === input.decalId) || ADVANCED_DECAL_TYPES[0]
+  const lam = ADVANCED_LAMINATION_TYPES.find(l => l.id === input.laminationId) || ADVANCED_LAMINATION_TYPES[0]
+  const cutter = CUTTER_MACHINE_PRESETS[input.machineId] || CUTTER_MACHINE_PRESETS.avitech
+  const vatRate = input.vatRate != null ? Number(input.vatRate) : 8
+
+  const results = ADVANCED_STICKER_SHEETS.map(sheet => {
+    const uW = sheet.widthMm - mLeft - mRight
+    const uH = sheet.heightMm - mTop - mBottom
+    const itemsPerSheet = packItemsOnSheet(uW, uH, w, h, gap, shape)
+    const sheetsNeeded = Math.max(1, Math.ceil(qty / itemsPerSheet))
+    const areaM2 = (sheet.widthMm / 1000) * (sheet.heightMm / 1000)
+
+    const decalCost = Math.round(areaM2 * decal.ratePerM2) * sheetsNeeded
+    const billableClicks = Math.ceil(sheetsNeeded * sheet.clickFactor)
+    const printCost = calcProgressiveClick(billableClicks)
+    const laminationCost = lam.ratePerM2 > 0 ? Math.max(lam.minFee, Math.round(areaM2 * lam.ratePerM2) * sheetsNeeded) : 0
+    const whiteInkCost = input.whiteInk ? Math.round(3000 * sheetsNeeded) : 0
+    const shapeMult = shape === 'complex' ? 1.3 : 1.0
+    const dieCutCost = input.dieCut ? Math.round(cutter.dieCutRatePerSheet * shapeMult * sheetsNeeded) : 0
+    const sheetCutCost = input.sheetCut ? Math.max(30000, Math.round(500 * sheetsNeeded)) : 0
+
+    const subtotal = decalCost + printCost + laminationCost + whiteInkCost + dieCutCost + sheetCutCost
+    const vatAmount = Math.round((subtotal * vatRate) / 100)
+    const totalWithVat = subtotal + vatAmount
+    const unitPrice = Number((totalWithVat / qty).toFixed(1))
+
+    return {
+      sheet,
+      itemsPerSheet,
+      sheetsNeeded,
+      billableClicks,
+      decalCost,
+      printCost,
+      laminationCost,
+      whiteInkCost,
+      dieCutCost,
+      sheetCutCost,
+      subtotal,
+      vatAmount,
+      totalWithVat,
+      unitPrice
+    }
+  })
+
+  const sortedByTotal = [...results].sort((a, b) => a.totalWithVat - b.totalWithVat)
+  return {
+    best: sortedByTotal[0],
+    sheets: results
+  }
+}
+
