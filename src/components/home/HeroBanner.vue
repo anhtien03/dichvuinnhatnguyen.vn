@@ -50,7 +50,7 @@
         </div>
 
         <!-- Cột 2 (6/12): BANNER LỚN Ở GIỮA (Trên mobile giữ đúng tỷ lệ gốc không bị zoom/cắt chữ; trên desktop kéo khớp chiều cao 3 cột) -->
-        <div class="lg:col-span-6 rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden relative group bg-slate-900 lg:min-h-0 flex flex-col justify-between">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden relative group bg-slate-100 lg:min-h-0 flex flex-col justify-between">
           <router-link
             :to="mainBanner?.link_url || '/yeu-cau-bao-gia'"
             class="block w-full lg:h-full relative lg:flex-1 cursor-pointer"
@@ -64,6 +64,7 @@
               decoding="async"
               fetchpriority="high"
             />
+            <div v-else class="w-full h-full min-h-[240px] bg-slate-200/70 animate-pulse"></div>
           </router-link>
         </div>
 
@@ -72,25 +73,35 @@
           <!-- Card 1: sub1Banner -->
           <router-link
             :to="sub1Banner?.link_url || '/yeu-cau-bao-gia'"
-            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
+            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-100 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
+              v-if="sub1Banner?.image_url || bannersLoaded"
               :src="sub1Banner?.image_url || '/sub-banner-in-nhanh.jpg'"
               :alt="sub1Banner?.title || 'Banner In Nhanh KTS'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
             />
+            <div v-else class="w-full h-full bg-slate-200/70 animate-pulse"></div>
           </router-link>
 
           <!-- Card 2: sub2Banner -->
           <router-link
             :to="sub2Banner?.link_url || '/san-pham/in-tem-nhan-decal-be-thanh-pham'"
-            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
+            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-100 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
+              v-if="sub2Banner?.image_url || bannersLoaded"
               :src="sub2Banner?.image_url || '/sub-banner-tem-nhan.jpg'"
               :alt="sub2Banner?.title || 'Banner Tem Nhãn Decal'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
+              loading="eager"
+              decoding="async"
+              fetchpriority="high"
             />
+            <div v-else class="w-full h-full bg-slate-200/70 animate-pulse"></div>
           </router-link>
         </div>
 
@@ -186,9 +197,23 @@ import { Layers, Search, ChevronRight, ArrowRight, CheckCircle2, Calculator, Spa
 import { api } from '../../services/api'
 import { siteSettings } from '../../data/siteSettings'
 
+const BANNER_CACHE_KEY = 'nn_hero_banners_cache_v1'
+
+function readCachedBanners() {
+  try {
+    const raw = localStorage.getItem(BANNER_CACHE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 const router = useRouter()
 const searchKeyword = ref('')
-const activeBanners = ref([])
+const activeBanners = ref(readCachedBanners())
+const bannersLoaded = ref(activeBanners.value.length > 0)
 const loadedProducts = ref([])
 const hoveredCategoryId = ref(null)
 let flyoutTimeout = null
@@ -199,9 +224,16 @@ async function loadBanners() {
     const res = await api.getBanners()
     if (res.data && res.data.length > 0) {
       activeBanners.value = res.data
+      try {
+        localStorage.setItem(BANNER_CACHE_KEY, JSON.stringify(res.data))
+      } catch {
+        // ignore storage quota errors
+      }
     }
   } catch (err) {
     // Graceful fallback to static defaults
+  } finally {
+    bannersLoaded.value = true
   }
 }
 
