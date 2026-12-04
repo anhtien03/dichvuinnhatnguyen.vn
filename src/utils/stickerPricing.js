@@ -80,7 +80,7 @@ function fixedSheet(wCm, hCm) {
  * nếu không => bình tự động trên 5 khổ chuẩn (ADVANCED_STICKER_SHEETS).
  */
 export const ADVANCED_DECAL_TYPES = [
-  // --- Các loại bình tự động trên 5 khổ chuẩn ---
+  // Nhóm bình tự động 5 khổ giấy chuẩn
   { id: 'nhua_mo_nmst', name: 'Decal Nhựa mờ NMST (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
   { id: 'nhua_sua', name: 'Decal Nhựa sữa (5 khổ giấy)', ratePerM2: 25370, allowWhiteInk: false },
   { id: 'nhua_trong', name: 'Decal Nhựa trong (5 khổ giấy)', ratePerM2: 26500, allowWhiteInk: true },
@@ -89,7 +89,8 @@ export const ADVANCED_DECAL_TYPES = [
   { id: 'xi_bac', name: 'Decal Xi bạc (5 khổ giấy)', ratePerM2: 32000, allowWhiteInk: true },
   { id: 'bay_mau', name: 'Decal 7 màu Hologram (5 khổ giấy)', ratePerM2: 38000, allowWhiteInk: true },
   { id: 'vo_bao_hanh', name: 'Decal Vỡ bảo hành (5 khổ giấy)', ratePerM2: 85000, allowWhiteInk: false },
-  // --- Các loại có khổ giấy riêng ---
+
+  // Nhóm decal khổ giấy cố định
   { id: 'giay_33x39', name: 'Decal giấy 33x39', ratePerM2: 14500, allowWhiteInk: false, sheets: [fixedSheet(33, 39)] },
   { id: 'nhua_duc_33x39', name: 'Decal nhựa đục 33x39', ratePerM2: 25370, allowWhiteInk: false, sheets: [fixedSheet(33, 39)] },
   { id: 'nhua_bong_27x48', name: 'Decal nhựa bóng 27x48.5', ratePerM2: 25370, allowWhiteInk: false, sheets: [fixedSheet(27, 48.5)] },
