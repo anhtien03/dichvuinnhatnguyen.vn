@@ -96,6 +96,12 @@ const router = createRouter({
           component: () => import('../views/admin/AdminQuickPrintView.vue'),
           meta: { title: 'Tính Giá In Nhanh (Kỹ Thuật Số)', requiresAuth: true }
         },
+        {
+          path: 'tinh-gia-in-offset',
+          name: 'admin-offset-print',
+          component: () => import('../views/admin/AdminOffsetPrintView.vue'),
+          meta: { title: 'Tính Giá In Offset Công Nghiệp', requiresAuth: true }
+        },
         // ERP Modules
         {
           path: 'orders',
