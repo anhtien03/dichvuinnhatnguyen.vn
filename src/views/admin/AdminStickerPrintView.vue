@@ -102,6 +102,24 @@
             </div>
           </div>
 
+          <div v-if="advForm.shape === 'complex'" class="grid grid-cols-12 items-start gap-2">
+            <label class="col-span-4 text-xs font-bold pt-2" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">Kiểu đường bế</label>
+            <div class="col-span-8 grid grid-cols-3 gap-1.5">
+              <button
+                v-for="ct in COMPLEX_SHAPE_TYPES"
+                :key="ct.id"
+                type="button"
+                @click="advForm.complexType = ct.id"
+                class="py-1.5 px-1.5 rounded-lg text-[10px] font-bold border transition-all cursor-pointer"
+                :class="advForm.complexType === ct.id
+                  ? 'bg-orange-500/15 text-orange-600 border-orange-500'
+                  : (isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-300' : 'bg-white border-slate-200 text-slate-600')"
+              >
+                {{ ct.label }}
+              </button>
+            </div>
+          </div>
+
           <div class="grid grid-cols-12 items-center gap-2">
             <label class="col-span-4 text-xs font-bold" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">Loại decal</label>
             <div class="col-span-8">
@@ -328,20 +346,78 @@
           </div>
         </div>
 
+        <!-- Thanh công cụ preview -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <label
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer transition-all"
+              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-200 hover:border-orange-400' : 'bg-white border-slate-200 text-slate-700 hover:border-orange-400'"
+            >
+              <ImageUp class="w-3.5 h-3.5 text-orange-500" />
+              <span>{{ artworkUrl ? 'Đổi ảnh thiết kế' : 'Tải ảnh thiết kế tem' }}</span>
+              <input type="file" accept="image/*" class="hidden" @change="onArtworkChange" />
+            </label>
+            <button
+              v-if="artworkUrl"
+              type="button"
+              @click="clearArtwork"
+              class="px-2 py-1.5 rounded-lg border font-bold cursor-pointer"
+              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-300' : 'bg-white border-slate-200 text-slate-500'"
+            >
+              Gỡ ảnh
+            </button>
+          </div>
+          <div class="flex items-center gap-1">
+            <button
+              v-for="m in [{ id: 'print', label: 'Thành phẩm' }, { id: 'cut', label: 'Đường bế' }]"
+              :key="m.id"
+              type="button"
+              @click="previewMode = m.id"
+              class="px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer transition-all"
+              :class="previewMode === m.id
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : (isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-300' : 'bg-white border-slate-200 text-slate-600')"
+            >
+              {{ m.label }}
+            </button>
+          </div>
+        </div>
+
         <div class="flex justify-center py-2">
           <svg
+            v-if="advLayoutPreview.fits"
             :viewBox="`0 0 ${advLayoutPreview.sheetW} ${advLayoutPreview.sheetH}`"
-            class="w-full max-w-[380px] max-h-[460px] rounded-lg shadow-md border bg-white"
+            class="w-full max-w-[420px] max-h-[560px] rounded-md shadow-lg border"
             :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-300'"
           >
-            <rect x="0" y="0" :width="advLayoutPreview.sheetW" :height="advLayoutPreview.sheetH" fill="#ffffff" />
+            <defs>
+              <clipPath :id="`${svgUid}-clip`" clipPathUnits="userSpaceOnUse">
+                <path :d="stickerPath" />
+              </clipPath>
+              <radialGradient :id="`${svgUid}-fill`" cx="35%" cy="30%" r="80%">
+                <stop offset="0%" stop-color="#fff7ed" />
+                <stop offset="60%" stop-color="#fed7aa" />
+                <stop offset="100%" stop-color="#fdba74" />
+              </radialGradient>
+              <pattern :id="`${svgUid}-liner`" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="6" height="6" fill="#f1f5f9" />
+                <line x1="0" y1="0" x2="0" y2="6" stroke="#e2e8f0" stroke-width="1.2" />
+              </pattern>
+            </defs>
 
-            <!-- 4 dấu mắt đọc máy bế -->
-            <g fill="#1e293b">
-              <rect x="3" y="3" width="3" height="3" />
-              <rect :x="advLayoutPreview.sheetW - 6" y="3" width="3" height="3" />
-              <rect x="3" :y="advLayoutPreview.sheetH - 6" width="3" height="3" />
-              <rect :x="advLayoutPreview.sheetW - 6" :y="advLayoutPreview.sheetH - 6" width="3" height="3" />
+            <!-- Nền tờ decal (đế) -->
+            <rect x="0" y="0" :width="advLayoutPreview.sheetW" :height="advLayoutPreview.sheetH" :fill="previewMode === 'cut' ? '#ffffff' : `url(#${svgUid}-liner)`" />
+
+            <!-- 4 dấu mắt đọc máy bế (nằm trong lề máy) -->
+            <g fill="#0f172a">
+              <rect
+                v-for="(mk, i) in registrationMarks"
+                :key="i"
+                :x="mk.x"
+                :y="mk.y"
+                :width="mk.s"
+                :height="mk.s"
+              />
             </g>
 
             <!-- Vùng bế an toàn -->
@@ -350,58 +426,71 @@
               :y="advLayoutPreview.margins.top"
               :width="advLayoutPreview.uW"
               :height="advLayoutPreview.uH"
-              fill="#f8fafc"
+              fill="none"
               stroke="#10b981"
-              stroke-width="1"
+              stroke-width="0.8"
               stroke-dasharray="4 3"
             />
 
-            <!-- Các con tem -->
-            <template v-if="advLayoutPreview.shape === 'circle'">
+            <!-- Các con tem: mỗi tem vẽ tại tâm, xoay 90° nếu cần -->
+            <g
+              v-for="(it, idx) in advLayoutPreview.items"
+              :key="idx"
+              :transform="`translate(${it.cx.toFixed(2)} ${it.cy.toFixed(2)})${it.rotated ? ' rotate(90)' : ''}`"
+            >
+              <template v-if="previewMode === 'print'">
+                <path :d="stickerPath" :fill="`url(#${svgUid}-fill)`" />
+                <image
+                  v-if="artworkUrl"
+                  :href="artworkUrl"
+                  :x="-advLayoutPreview.itemW / 2"
+                  :y="-advLayoutPreview.itemH / 2"
+                  :width="advLayoutPreview.itemW"
+                  :height="advLayoutPreview.itemH"
+                  preserveAspectRatio="xMidYMid slice"
+                  :clip-path="`url(#${svgUid}-clip)`"
+                />
+              </template>
+              <path
+                :d="stickerPath"
+                fill="none"
+                stroke="#ec008c"
+                :stroke-width="previewMode === 'cut' ? 0.6 : 0.45"
+                :stroke-dasharray="previewMode === 'cut' ? undefined : '1.6 0.8'"
+              />
               <circle
-                v-for="(it, idx) in advLayoutPreview.items"
-                :key="idx"
-                :cx="it.cx"
-                :cy="it.cy"
-                :r="it.rx"
-                fill="#ffedd5"
-                stroke="#ea580c"
-                stroke-width="0.9"
+                v-if="advForm.shape === 'complex' && advForm.complexType === 'tag'"
+                cx="0"
+                :cy="-advLayoutPreview.itemH * 0.3"
+                :r="Math.min(advLayoutPreview.itemW, advLayoutPreview.itemH) * 0.07"
+                fill="#ffffff"
+                stroke="#ec008c"
+                stroke-width="0.45"
               />
-            </template>
-            <template v-else-if="advLayoutPreview.shape === 'oval'">
-              <ellipse
-                v-for="(it, idx) in advLayoutPreview.items"
-                :key="idx"
-                :cx="it.cx"
-                :cy="it.cy"
-                :rx="it.rx"
-                :ry="it.ry"
-                fill="#ffedd5"
-                stroke="#ea580c"
-                stroke-width="0.9"
-              />
-            </template>
-            <template v-else>
-              <rect
-                v-for="(it, idx) in advLayoutPreview.items"
-                :key="idx"
-                :x="it.x"
-                :y="it.y"
-                :width="it.w"
-                :height="it.h"
-                :rx="advLayoutPreview.shape === 'complex' ? 4 : 1.2"
-                fill="#ffedd5"
-                stroke="#ea580c"
-                stroke-width="0.9"
-                :stroke-dasharray="advLayoutPreview.shape === 'complex' ? '3 1.5' : undefined"
-              />
-            </template>
+            </g>
+
+            <!-- Kích thước lề -->
+            <g font-size="6" font-weight="700" fill="#64748b" text-anchor="middle">
+              <text :x="advLayoutPreview.sheetW / 2" :y="advLayoutPreview.sheetH - 2">{{ advLayoutPreview.sheetW }} mm</text>
+            </g>
           </svg>
+
+          <div v-else class="py-10 text-center text-xs font-bold text-red-500">
+            Kích thước tem lớn hơn vùng bế của khổ {{ activeAdvSheet.sheet.label }} — vui lòng giảm kích thước hoặc lề máy.
+          </div>
+        </div>
+
+        <!-- Chú thích -->
+        <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] text-slate-400 font-semibold">
+          <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-dashed border-emerald-500"></span> Vùng bế an toàn</span>
+          <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-[#ec008c]"></span> Đường bế (CutContour)</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 bg-slate-900"></span> Mắt đọc máy bế</span>
+          <span>Khoảng cách tem: {{ advLayoutPreview.gap }} mm</span>
+          <span>Lề cân đều 4 phía trong vùng bế</span>
         </div>
 
         <p v-if="advLayoutPreview.truncated" class="text-[10px] text-center text-amber-500">
-          * Số lượng tem quá lớn ({{ advLayoutPreview.count }} tem/tờ), sơ đồ hiển thị minh họa 600 tem đầu tiên để giữ mượt trình duyệt.
+          * Số lượng tem quá lớn ({{ advLayoutPreview.count }} tem/tờ), sơ đồ hiển thị minh họa 800 tem đầu tiên để giữ mượt trình duyệt.
         </p>
       </div>
     </div>
@@ -409,15 +498,17 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
-import { Sticker, Copy, Check, RotateCcw, Eye } from 'lucide-vue-next'
+import { ref, reactive, computed, onBeforeUnmount } from 'vue'
+import { Sticker, Copy, Check, RotateCcw, Eye, ImageUp } from 'lucide-vue-next'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
   CUTTER_MACHINE_PRESETS,
   ADVANCED_DECAL_TYPES,
   ADVANCED_LAMINATION_TYPES,
+  COMPLEX_SHAPE_TYPES,
   calculateAdvancedStickerAllSheets,
   generateStickerLayout,
+  buildStickerShapePath,
   formatVnd
 } from '../../utils/stickerPricing'
 
@@ -431,11 +522,15 @@ const inputClass = computed(() =>
 
 const copiedQuote = ref(false)
 const selectedAdvSheetId = ref('')
+const previewMode = ref('print')
+const artworkUrl = ref('')
+const svgUid = `stk-${Math.random().toString(36).slice(2, 8)}`
 
 function createDefaultAdvForm() {
   return {
     qty: 1000,
     shape: 'circle',
+    complexType: 'flower',
     w: 30,
     h: 30,
     decalId: 'nhua_mo_nmst',
@@ -480,10 +575,51 @@ const advLayoutPreview = computed(() => {
   })
 })
 
+const stickerPath = computed(() =>
+  buildStickerShapePath(advForm.shape, advLayoutPreview.value.itemW, advLayoutPreview.value.itemH, advForm.complexType)
+)
+
+// Mắt đọc đặt giữa lề máy ở 4 góc
+const registrationMarks = computed(() => {
+  const L = advLayoutPreview.value
+  const s = 3
+  const mx = m => Math.max(0.5, Math.min(m - s, m / 2 - s / 2))
+  const left = mx(L.margins.left)
+  const top = mx(L.margins.top)
+  const right = L.sheetW - mx(L.margins.right) - s
+  const bottom = L.sheetH - mx(L.margins.bottom) - s
+  return [
+    { x: left, y: top, s },
+    { x: right, y: top, s },
+    { x: left, y: bottom, s },
+    { x: right, y: bottom, s }
+  ]
+})
+
+function onArtworkChange(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  if (artworkUrl.value) URL.revokeObjectURL(artworkUrl.value)
+  artworkUrl.value = URL.createObjectURL(file)
+  previewMode.value = 'print'
+  e.target.value = ''
+}
+
+function clearArtwork() {
+  if (artworkUrl.value) URL.revokeObjectURL(artworkUrl.value)
+  artworkUrl.value = ''
+}
+
+onBeforeUnmount(clearArtwork)
+
 function setAdvShape(sh) {
+  const prev = advForm.shape
   advForm.shape = sh
   if (sh === 'circle' || sh === 'square') {
     advForm.h = advForm.w
+  } else if ((sh === 'oval' || sh === 'rect') && (prev === 'circle' || prev === 'square' || advForm.h === advForm.w)) {
+    // Oval / chữ nhật mặc định tỉ lệ ngang:cao ≈ 3:2 để không bị trùng hình tròn / vuông
+    advForm.h = Math.max(3, Math.round(advForm.w * 0.65))
   }
 }
 
