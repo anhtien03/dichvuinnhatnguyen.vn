@@ -71,6 +71,11 @@
         <span class="text-slate-800 font-bold truncate">{{ product.name }}</span>
       </nav>
 
+      <!-- Main SEO Product H1 -->
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-6">
+        {{ product.name }}
+      </h1>
+
       <!-- ================================================================= -->
       <!-- ABOVE THE FOLD / HERO AREA                                        -->
       <!-- ================================================================= -->

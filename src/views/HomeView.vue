@@ -1,5 +1,10 @@
 <template>
   <div class="space-y-0">
+    <!-- SEO H1 chuẩn cho Trang chủ -->
+    <h1 class="sr-only">
+      Xưởng In Ấn Nhật Nguyên TP.HCM - In Nhanh 24H, In Offset &amp; Tem Nhãn Decal Giá Gốc Tận Xưởng
+    </h1>
+
     <!-- Hero Banner -->
     <HeroBanner />
 

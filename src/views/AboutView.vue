@@ -443,6 +443,7 @@ import {
   PhoneCall
 } from 'lucide-vue-next'
 import { siteSettings } from '../data/siteSettings'
+import { setMetaTags } from '../composables/useSEO'
 
 const activeWorkflowStep = ref(0)
 let workflowTimer = null
@@ -506,6 +507,12 @@ const resumeWorkflow = () => {
 }
 
 onMounted(() => {
+  setMetaTags({
+    title: 'Giới Thiệu Xưởng In Nhật Nguyên - Nhanh, Đẹp, Giá Gốc Tận Xưởng TPHCM',
+    description: 'Tìm hiểu Xưởng In Ấn Nhật Nguyên tại Quận 12 TP.HCM: hơn 8 năm kinh nghiệm in Offset & Kỹ thuật số, máy in công nghiệp hiện đại, quy trình khép kín, giá gốc tận xưởng.',
+    keywords: 'giới thiệu xưởng in nhật nguyên, xưởng in offset quận 12, xưởng in nhanh tphcm, in ấn nhật nguyên',
+    url: '/gioi-thieu'
+  })
   startWorkflowAutoPlay()
 })
 
