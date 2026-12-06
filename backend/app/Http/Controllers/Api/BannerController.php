@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Banner;
+use App\Services\PublicSeoSnapshot;
 use Illuminate\Http\Request;
 
 class BannerController extends Controller
@@ -21,7 +22,7 @@ class BannerController extends Controller
         }
 
         // For public endpoints, only show active banners
-        if (!$request->user() && !$request->boolean('all')) {
+        if (!$request->is('api/v1/admin/banners') || !$request->user()?->hasPermission('banners.manage')) {
             $query->where('is_active', true);
         }
 
@@ -157,6 +158,10 @@ class BannerController extends Controller
 
         foreach ($items as $item) {
             Banner::where('id', $item['id'])->update(['sort_order' => $item['sort_order']]);
+        }
+
+        if (config('seo.snapshots')) {
+            PublicSeoSnapshot::invalidateRoutes(['/'], false, 'Banner:reorder');
         }
 
         return response()->json([

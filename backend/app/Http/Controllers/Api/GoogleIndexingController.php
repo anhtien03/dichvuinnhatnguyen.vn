@@ -22,7 +22,6 @@ class GoogleIndexingController extends Controller
     public function getConfig()
     {
         $credentials = $this->indexingService->getCredentials();
-        $autoPublish = (bool) SiteSetting::get('google_indexing_auto_publish', true);
 
         return response()->json([
             'success' => true,
@@ -30,7 +29,8 @@ class GoogleIndexingController extends Controller
                 'is_configured' => !empty($credentials),
                 'client_email' => $credentials['client_email'] ?? null,
                 'project_id' => $credentials['project_id'] ?? null,
-                'auto_publish' => $autoPublish,
+                // Automatic Indexing API is disabled for non-JobPosting/BroadcastEvent URLs; use Sitemap + GSC.
+                'auto_publish' => false,
                 'has_private_key' => !empty($credentials['private_key']),
             ],
         ]);
@@ -63,7 +63,7 @@ class GoogleIndexingController extends Controller
         }
 
         if (isset($validated['auto_publish'])) {
-            SiteSetting::set('google_indexing_auto_publish', (bool) $validated['auto_publish'], 'seo');
+            SiteSetting::set('google_indexing_auto_publish', false, 'seo');
         }
 
         return $this->getConfig();
@@ -102,21 +102,10 @@ class GoogleIndexingController extends Controller
      */
     public function publish(Request $request)
     {
-        $request->validate([
-            'url' => 'required|url',
-            'type' => 'nullable|in:URL_UPDATED,URL_DELETED',
-        ]);
-
-        $url = $request->input('url');
-        $type = $request->input('type', 'URL_UPDATED');
-
-        $result = $this->indexingService->publishUrl($url, $type);
-
-        if ($result['success']) {
-            return response()->json($result);
-        }
-
-        return response()->json($result, 400);
+        return response()->json([
+            'success' => false,
+            'message' => 'Google Indexing API đã được vô hiệu hóa đối với các URL sản phẩm, danh mục và bài viết (Google chỉ hỗ trợ JobPosting và BroadcastEvent). Vui lòng sử dụng Sitemap XML và Google Search Console.',
+        ], 422);
     }
 
     /**

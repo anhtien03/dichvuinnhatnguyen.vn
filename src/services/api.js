@@ -40,6 +40,37 @@ export function setAdminUser(user) {
   }
 }
 
+// Retry only anonymous public reads; never replay mutations or admin requests.
+async function fetchWithPublicRetry(url, options, eligible) {
+  const maxRetries = eligible ? 2 : 0
+  for (let attempt = 0; ; attempt++) {
+    let response
+    try {
+      response = await fetch(url, options)
+    } catch (error) {
+      if (attempt >= maxRetries || error.name !== 'TypeError' || options.signal?.aborted) throw error
+    }
+    if (response && (attempt >= maxRetries || ![429, 502, 503, 504].includes(response.status))) return response
+    let delay = 300 * (2 ** attempt) + Math.floor(Math.random() * 150)
+    const retryAfter = response?.headers.get('Retry-After')
+    if (retryAfter) {
+      const seconds = Number(retryAfter)
+      const wait = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now()
+      if (Number.isFinite(wait)) delay = Math.max(delay, wait)
+      else if (response.status === 429) return response
+    } else if (response?.status === 429) {
+      return response
+    }
+    // Do not hold the UI waiting for a long server cooldown.
+    if (delay > 1500 || options.signal?.aborted) {
+      if (response) return response
+      throw new DOMException('Request aborted', 'AbortError')
+    }
+    await new Promise(resolve => setTimeout(resolve, delay))
+    if (options.signal?.aborted) throw new DOMException('Request aborted', 'AbortError')
+  }
+}
+
 export async function apiRequest(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`
   const headers = {
@@ -59,10 +90,13 @@ export async function apiRequest(endpoint, options = {}) {
     options.body = JSON.stringify(options.body)
   }
 
-  const response = await fetch(url, {
+  const publicRead = !token && !options.signal && !options.body &&
+    (options.method || 'GET').toUpperCase() === 'GET' &&
+    /^\/(products|categories|posts)(\/[^/?]+)?(\?|$)|^\/(banners|settings)(\?|$)/.test(endpoint)
+  const response = await fetchWithPublicRetry(url, {
     ...options,
     headers
-  })
+  }, publicRead)
 
   // Handle Unauthorized
   if (response.status === 401 && !endpoint.includes('/auth/login')) {
@@ -79,6 +113,7 @@ export async function apiRequest(endpoint, options = {}) {
     const errorMsg = data.message || (data.errors ? Object.values(data.errors).flat().join(', ') : 'Có lỗi xảy ra')
     const err = new Error(errorMsg)
     err.status = response.status
+    err.retryAfter = response.headers.get('Retry-After')
     err.data = data
     throw err
   }
@@ -86,6 +121,7 @@ export async function apiRequest(endpoint, options = {}) {
   // Clear client cache after any write/mutation request
   const method = (options.method || 'GET').toUpperCase()
   if (method !== 'GET') {
+    cacheGeneration++
     publicCache.clear()
     inFlightRequests.clear()
     clearSessionPublicCache()
@@ -97,12 +133,38 @@ export async function apiRequest(endpoint, options = {}) {
 // Client In-Memory + SessionStorage SWR Cache (chỉ lưu dữ liệu công khai trang chủ)
 const publicCache = new Map()
 const inFlightRequests = new Map()
-const CACHE_TTL = 90 * 1000 // 90 giây trong RAM
-const SESSION_CACHE_TTL = 5 * 60 * 1000 // 5 phút qua F5
-const SESSION_PREFIX = 'inn_pub_v1:'
+let cacheGeneration = 0
+const CACHE_TTL = 30 * 1000 // 30 giây trong RAM
+const SESSION_CACHE_TTL = 5 * 60 * 1000 // 5 phút khi điều hướng SPA
+function getBuildCacheToken() {
+  if (typeof document === 'undefined') return 'v2'
+  const entry = document.querySelector('script[type="module"][src]')?.getAttribute('src') || ''
+  const match = entry.match(/index-([A-Za-z0-9_-]+)\.js/)
+  return match ? match[1] : 'v2'
+}
+const SESSION_PREFIX = `inn_pub_${getBuildCacheToken()}:`
+
+// Trên F5/reload trình duyệt, xóa cache sessionStorage cũ để luôn lấy banner/giá mới nhất từ server
+if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+  try {
+    const nav = performance.getEntriesByType('navigation')?.[0]
+    if (nav && nav.type === 'reload' && typeof sessionStorage !== 'undefined') {
+      const staleKeys = []
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i)
+        if (k && k.startsWith('inn_pub_')) staleKeys.push(k)
+      }
+      staleKeys.forEach(k => sessionStorage.removeItem(k))
+    }
+  } catch {
+    // Ignore
+  }
+}
 
   function buildPublicPath(endpoint, params = {}) {
-    const query = new URLSearchParams(params).toString()
+    const search = new URLSearchParams(params)
+      search.sort()
+      const query = search.toString()
       return `${endpoint}${query ? '?' + query : ''}`
     }
 
@@ -143,11 +205,76 @@ const SESSION_PREFIX = 'inn_pub_v1:'
       }
     }
 
+    let seoBootstrapCache
+    function normalizePathname(p) {
+      try {
+        return decodeURIComponent(String(p || '/'))
+      } catch {
+        return String(p || '/')
+      }
+    }
+
+    export function resetSeoBootstrapCacheForTest() {
+      seoBootstrapCache = undefined
+    }
+
+    export function readSeoBootstrap(fullPath) {
+      if (typeof document === 'undefined' || getAdminToken()) return null
+      if (seoBootstrapCache === undefined) {
+        seoBootstrapCache = null
+        const el = document.getElementById('public-seo-bootstrap')
+        if (el && el.textContent) {
+          try {
+            const parsed = JSON.parse(el.textContent)
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              typeof parsed.route === 'string' &&
+              typeof parsed.generatedAt === 'number' &&
+              typeof parsed.ttlMs === 'number' &&
+              parsed.responses &&
+              typeof parsed.responses === 'object'
+            ) {
+              seoBootstrapCache = parsed
+            }
+          } catch {
+            seoBootstrapCache = null
+          }
+        }
+      }
+      if (!seoBootstrapCache) return null
+      if (Date.now() - seoBootstrapCache.generatedAt > seoBootstrapCache.ttlMs) return null
+      if (typeof window !== 'undefined' && normalizePathname(window.location.pathname) !== normalizePathname(seoBootstrapCache.route)) {
+        return null
+      }
+      const responses = seoBootstrapCache.responses
+      if (Object.prototype.hasOwnProperty.call(responses, fullPath)) {
+        return responses[fullPath]
+      }
+      return null
+    }
+
+    function publicBootstrapOrRequest(fullPath) {
+      if (getAdminToken()) return apiRequest(fullPath, { cache: 'no-store' })
+      const bootstrapHit = readSeoBootstrap(fullPath)
+      if (bootstrapHit !== null) {
+        publicCache.set(fullPath, { time: Date.now(), data: bootstrapHit })
+        return Promise.resolve(bootstrapHit)
+      }
+      return apiRequest(fullPath)
+    }
+
     export function getCachedPublicSync(endpoint, params = {}) {
+      if (getAdminToken()) return null
       const fullPath = buildPublicPath(endpoint, params)
       const mem = publicCache.get(fullPath)
       if (mem && (Date.now() - mem.time < CACHE_TTL)) {
         return mem.data
+      }
+      const bootstrapHit = readSeoBootstrap(fullPath)
+      if (bootstrapHit !== null) {
+        publicCache.set(fullPath, { time: Date.now(), data: bootstrapHit })
+        return bootstrapHit
       }
       const sess = readSessionCache(fullPath)
       if (sess) {
@@ -161,14 +288,19 @@ const SESSION_PREFIX = 'inn_pub_v1:'
       if (inFlightRequests.has(fullPath)) {
         return inFlightRequests.get(fullPath)
       }
+      const generation = cacheGeneration
       const reqPromise = apiRequest(fullPath)
         .then(res => {
-          publicCache.set(fullPath, { time: Date.now(), data: res })
-          writeSessionCache(fullPath, res)
+          if (generation === cacheGeneration) {
+            publicCache.set(fullPath, { time: Date.now(), data: res })
+            writeSessionCache(fullPath, res)
+          }
           return res
         })
         .finally(() => {
-          inFlightRequests.delete(fullPath)
+          if (inFlightRequests.get(fullPath) === reqPromise) {
+            inFlightRequests.delete(fullPath)
+          }
         })
       inFlightRequests.set(fullPath, reqPromise)
       return reqPromise
@@ -176,10 +308,17 @@ const SESSION_PREFIX = 'inn_pub_v1:'
 
     function cachedPublicRequest(endpoint, params = {}) {
       const fullPath = buildPublicPath(endpoint, params)
+      // Admin reads must be fresh and must not populate public storage.
+      if (getAdminToken()) return apiRequest(fullPath, { cache: 'no-store' })
       const now = Date.now()
       const hit = publicCache.get(fullPath)
       if (hit && (now - hit.time < CACHE_TTL)) {
         return Promise.resolve(hit.data)
+      }
+      const bootstrapHit = readSeoBootstrap(fullPath)
+      if (bootstrapHit !== null) {
+        publicCache.set(fullPath, { time: now, data: bootstrapHit })
+        return Promise.resolve(bootstrapHit)
       }
       const sessHit = readSessionCache(fullPath)
       if (sessHit) {
@@ -197,14 +336,15 @@ const SESSION_PREFIX = 'inn_pub_v1:'
     export const api = {
       // Public (Áp dụng cache tức thì khi chuyển trang qua lại, F5 sẽ xóa cache)
       getCategories: () => cachedPublicRequest('/categories'),
-      getCategoryBySlug: (slug) => apiRequest(`/categories/${slug}`),
-      getProducts: (params = {}) => cachedPublicRequest('/products', params),
+      getCategoryBySlug: (slug) => publicBootstrapOrRequest(`/categories/${slug}`),
+      getProducts: (params = {}) => params.all ? apiRequest(buildPublicPath('/products', params), { cache: 'no-store' }) : cachedPublicRequest('/products', params),
       getProductBySlug: (slug) => apiRequest(`/products/${slug}`),
+      getAdminProduct: (id) => apiRequest(`/products/${encodeURIComponent(id)}?all=1`, { cache: 'no-store' }),
       getBanners: (params = {}) => cachedPublicRequest('/banners', params),
       getPosts: (params = {}) => cachedPublicRequest('/posts', params),
-      getPostBySlug: (slug) => apiRequest(`/posts/${slug}`),
+      getPostBySlug: (slug) => publicBootstrapOrRequest(`/posts/${slug}`),
       submitQuote: (formData) => apiRequest('/quotes', { method: 'POST', body: formData }),
-      getSettings: () => apiRequest('/settings'),
+      getSettings: () => publicBootstrapOrRequest('/settings'),
 
       // Auth
       login: (credentials) => apiRequest('/auth/login', { method: 'POST', body: credentials }),
@@ -225,10 +365,12 @@ const SESSION_PREFIX = 'inn_pub_v1:'
 
       // Admin Products
       createAdminProduct: (data) => apiRequest('/admin/products', { method: 'POST', body: data }),
+      updateAdminProductPricing: (id, data) => apiRequest(`/admin/products/${id}/pricing`, { method: 'PUT', body: data }),
       updateAdminProduct: (id, data) => apiRequest(`/admin/products/${id}`, { method: 'PUT', body: data }),
       deleteAdminProduct: (id) => apiRequest(`/admin/products/${id}`, { method: 'DELETE' }),
 
       // Admin Categories
+      getAdminCategories: () => apiRequest('/admin/categories', { cache: 'no-store' }),
       createAdminCategory: (data) => apiRequest('/admin/categories', { method: 'POST', body: data }),
       updateAdminCategory: (id, data) => apiRequest(`/admin/categories/${id}`, { method: 'PUT', body: data }),
       deleteAdminCategory: (id) => apiRequest(`/admin/categories/${id}`, { method: 'DELETE' }),
@@ -283,7 +425,7 @@ const SESSION_PREFIX = 'inn_pub_v1:'
       updateErpOrder: (id, data) => apiRequest(`/admin/erp/orders/${id}`, { method: 'PUT', body: data }),
       deleteErpOrder: (id) => apiRequest(`/admin/erp/orders/${id}`, { method: 'DELETE' }),
       updateErpOrderStage: (id, stage) => apiRequest(`/admin/erp/orders/${id}/stage`, { method: 'POST', body: { stage } }),
-      addErpOrderPayment: (id, data) => apiRequest(`/admin/erp/orders/${id}/payments`, { method: 'POST', body: data }),
+      addErpOrderPayment: (id, data, key) => apiRequest(`/admin/erp/orders/${id}/payments`, { method: 'POST', body: data, headers: key ? { 'Idempotency-Key': key } : {} }),
       requestErpOrderDelete: (id, reason) => apiRequest(`/admin/erp/orders/${id}/request-delete`, { method: 'POST', body: { reason } }),
       getErpOrderVietQR: (id, bank = 'acb') => apiRequest(`/admin/erp/orders/${id}/vietqr?bank=${bank}`),
 
@@ -320,7 +462,7 @@ const SESSION_PREFIX = 'inn_pub_v1:'
         const query = new URLSearchParams(params).toString()
         return apiRequest(`/admin/erp/cashbook${query ? '?' + query : ''}`)
       },
-      createErpCashbook: (data) => apiRequest('/admin/erp/cashbook', { method: 'POST', body: data }),
+      createErpCashbook: (data, key) => apiRequest('/admin/erp/cashbook', { method: 'POST', body: data, headers: key ? { 'Idempotency-Key': key } : {} }),
       getErpCashbookStats: (params = {}) => {
         const query = new URLSearchParams(params).toString()
         return apiRequest(`/admin/erp/cashbook/statistics${query ? '?' + query : ''}`)

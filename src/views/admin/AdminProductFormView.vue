@@ -151,7 +151,7 @@
                   </label>
                   <div class="relative">
                     <input
-                      v-model.number="form.base_price"
+                      v-model.number="form.base_price" :disabled="!can('pricing.manage')"
                       type="number"
                       min="0"
                       step="any"
@@ -961,7 +961,7 @@
                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                   <input
                     type="checkbox"
-                    v-model="form.specs.hide_pricing"
+                    v-model="form.specs.hide_pricing" :disabled="!can('pricing.manage')"
                     class="sr-only peer"
                   />
                   <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
@@ -982,6 +982,15 @@
                 url-prefix="san-pham"
                 type="product"
                 :default-excerpt="form.meta_description || form.description"
+                :product-specs="{
+                  base_price: form.specs?.hide_pricing ? null : (Number(form.base_price) > 0 ? Number(form.base_price) : null),
+                  unit: form.unit || '',
+                  min_quantity: Number(form.min_quantity) > 0 ? Number(form.min_quantity) : null,
+                  turnaround: form.turnaround || '',
+                  sizes: (form.specs?.sizes || []).map(s => s.label || s.name).filter(Boolean),
+                  materials: (form.specs?.materials || []).map(m => m.label || m.name).filter(Boolean),
+                  finishings: (form.specs?.finishings || []).map(f => f.label || f.name).filter(Boolean)
+                }"
                 @update:focusKeyword="form.meta_keywords = $event"
                 @update:metaTitle="form.meta_title = $event"
                 @update:metaDescription="form.meta_description = $event"
@@ -1293,7 +1302,7 @@ import {
   Plus,
   Trash2
 } from 'lucide-vue-next'
-import { api } from '../../services/api'
+import { api, can } from '../../services/api'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import { swalToast, swalError } from '../../utils/swal'
 import { slugify } from '../../composables/useSEO'
@@ -1884,7 +1893,7 @@ async function loadCategories() {
 
 async function loadProductDetail(id) {
   try {
-    const res = await api.getProductBySlug(id)
+    const res = await api.getAdminProduct(id)
     if (res.data) {
       const p = res.data
       let pSpecs = p.specs
@@ -1961,6 +1970,10 @@ async function handleSubmit() {
     }
 
     if (isEditMode.value) {
+      if (!can('pricing.manage')) {
+        delete payload.base_price
+        payload.specs = { custom_specs: form.value.specs?.custom_specs || [] }
+      }
       await api.updateAdminProduct(route.params.id, payload)
       successMessage.value = 'Đã cập nhật ấn phẩm & cấu hình SEO thành công! Đang chuyển hướng...'
       swalToast('Đã cập nhật ấn phẩm thành công!')

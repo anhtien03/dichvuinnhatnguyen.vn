@@ -50,7 +50,7 @@
         </div>
 
         <!-- Cột 2 (6/12): BANNER LỚN Ở GIỮA (Trên mobile giữ đúng tỷ lệ gốc không bị zoom/cắt chữ; trên desktop kéo khớp chiều cao 3 cột) -->
-        <div class="lg:col-span-6 rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden relative group bg-slate-100 lg:min-h-0 flex flex-col justify-between">
+        <div class="lg:col-span-6 rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden relative group bg-slate-900 lg:min-h-0 flex flex-col justify-between">
           <router-link
             :to="mainBanner?.link_url || '/yeu-cau-bao-gia'"
             class="block w-full lg:h-full relative lg:flex-1 cursor-pointer"
@@ -64,7 +64,6 @@
               decoding="async"
               fetchpriority="high"
             />
-            <div v-else class="w-full h-full min-h-[240px] bg-slate-200/70 animate-pulse"></div>
           </router-link>
         </div>
 
@@ -73,35 +72,27 @@
           <!-- Card 1: sub1Banner -->
           <router-link
             :to="sub1Banner?.link_url || '/yeu-cau-bao-gia'"
-            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-100 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
+            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
               v-if="sub1Banner?.image_url || bannersLoaded"
               :src="sub1Banner?.image_url || '/sub-banner-in-nhanh.jpg'"
               :alt="sub1Banner?.title || 'Banner In Nhanh KTS'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
             />
-            <div v-else class="w-full h-full bg-slate-200/70 animate-pulse"></div>
           </router-link>
 
           <!-- Card 2: sub2Banner -->
           <router-link
-            :to="sub2Banner?.link_url || '/san-pham/in-tem-nhan-decal-be-thanh-pham'"
-            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-100 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
+            :to="sub2Banner?.link_url || '/san-pham/nhan-decal-giay'"
+            class="rounded-2xl overflow-hidden relative shadow-sm hover:shadow-xl transition-all group border border-slate-200/90 bg-slate-900 block aspect-[16/9] lg:aspect-auto flex-1 min-h-[140px] cursor-pointer"
           >
             <img
               v-if="sub2Banner?.image_url || bannersLoaded"
               :src="sub2Banner?.image_url || '/sub-banner-tem-nhan.jpg'"
               :alt="sub2Banner?.title || 'Banner Tem Nhãn Decal'"
               class="w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
-              loading="eager"
-              decoding="async"
-              fetchpriority="high"
             />
-            <div v-else class="w-full h-full bg-slate-200/70 animate-pulse"></div>
           </router-link>
         </div>
 
@@ -120,17 +111,17 @@
               IN NHANH CHUYÊN NGHIỆP 
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
+            <h1 class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight uppercase">
                 BẠN CẦN IN ?
-              </h2>
-              <div class="inline-flex items-center min-h-[40px]">
+              </span>
+              <span class="inline-flex items-center min-h-[40px]">
                 <span class="text-xl sm:text-2xl lg:text-3xl font-black text-brand-blue tracking-tight">
                   {{ displayText }}&#8203;
                 </span>
-                <span class="inline-block w-1 h-6 sm:h-7 bg-brand-gold ml-1.5 animate-pulse shrink-0"></span>
-              </div>
-            </div>
+                <span aria-hidden="true" class="inline-block w-1 h-6 sm:h-7 bg-brand-gold ml-1.5 motion-safe:animate-pulse shrink-0"></span>
+              </span>
+            </h1>
 
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
               Dễ dàng đặt in ấn phẩm tùy chỉnh cho doanh nghiệp và thương hiệu của bạn. Hỗ trợ thiết kế, kiểm tra file miễn phí — <strong>In nhanh 24h, In Offset & In KTS sắc nét chuẩn màu</strong>.
@@ -194,27 +185,16 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Layers, Search, ChevronRight, ArrowRight, CheckCircle2, Calculator, Sparkles, PhoneCall } from 'lucide-vue-next'
-import { api } from '../../services/api'
+import { api, getCachedPublicSync } from '../../services/api'
 import { siteSettings } from '../../data/siteSettings'
-
-const BANNER_CACHE_KEY = 'nn_hero_banners_cache_v1'
-
-function readCachedBanners() {
-  try {
-    const raw = localStorage.getItem(BANNER_CACHE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
 
 const router = useRouter()
 const searchKeyword = ref('')
-const activeBanners = ref(readCachedBanners())
-const bannersLoaded = ref(activeBanners.value.length > 0)
-const loadedProducts = ref([])
+const cachedBanners = getCachedPublicSync('/banners')?.data || []
+const cachedProducts = getCachedPublicSync('/products', { compact: 1 })?.data || []
+const activeBanners = ref(cachedBanners)
+const bannersLoaded = ref(cachedBanners.length > 0)
+const loadedProducts = ref(cachedProducts)
 const hoveredCategoryId = ref(null)
 let flyoutTimeout = null
 const primaryHotline = computed(() => siteSettings.hotlines?.[0]?.number || '0359 005 469')
@@ -222,16 +202,9 @@ const primaryHotline = computed(() => siteSettings.hotlines?.[0]?.number || '035
 async function loadBanners() {
   try {
     const res = await api.getBanners()
-    if (res.data && res.data.length > 0) {
-      activeBanners.value = res.data
-      try {
-        localStorage.setItem(BANNER_CACHE_KEY, JSON.stringify(res.data))
-      } catch {
-        // ignore storage quota errors
-      }
-    }
+    activeBanners.value = Array.isArray(res?.data) ? res.data : []
   } catch (err) {
-    // Graceful fallback to static defaults
+    // Graceful fallback after load completes
   } finally {
     bannersLoaded.value = true
   }
@@ -267,8 +240,8 @@ function handleSearch() {
 }
 
 const menuCategories = [
-  { id: 'hop-giay', name: 'Hộp giấy', icon: '📦', link: '/danh-muc/bao-bi-tui-giay', slugMatch: ['hop', 'hop-giay', 'hop-cung'] },
-  { id: 'tui-giay', name: 'Túi giấy - Paper bags', icon: '🛍️', link: '/danh-muc/bao-bi-tui-giay', slugMatch: ['tui', 'tui-giay'] },
+  { id: 'hop-giay', name: 'Hộp giấy', icon: '📦', link: '/danh-muc/hop-giay-tui-giay', slugMatch: ['hop', 'hop-giay', 'hop-cung'] },
+  { id: 'tui-giay', name: 'Túi giấy - Paper bags', icon: '🛍️', link: '/danh-muc/hop-giay-tui-giay', slugMatch: ['tui', 'tui-giay'] },
   { id: 'nhan-decal', name: 'Nhãn Decal', icon: '🏷️', link: '/danh-muc/tem-nhan-decal', slugMatch: ['decal', 'tem', 'nhan-mac', 'tag'] },
   { id: 'bia-so-mi', name: 'Bìa Sơ Mi (Folder) - Folder', icon: '📁', link: '/danh-muc/an-pham-van-phong', slugMatch: ['folder', 'bia', 'kep-file'] },
   { id: 'to-roi', name: 'Tờ Rơi - Leaflets, Brochures', icon: '📰', link: '/danh-muc/tiep-thi-quang-cao', slugMatch: ['to-roi', 'flyer'] },
@@ -332,10 +305,10 @@ const rotatingWords = [
 
 const promises = ['Có ngay trong ngày', 'Hỗ trợ thiết kế', 'Chuẩn màu sắc nét', 'Giao hàng tận nơi']
 
-const displayText = ref('')
+const displayText = ref(rotatingWords[0])
 let wordIdx = 0
-let charIdx = 0
-let isDeleting = false
+let charIdx = rotatingWords[0].length
+let isDeleting = true
 let timer = null
 
 function typeEffect() {
@@ -362,7 +335,10 @@ function typeEffect() {
 }
 
 onMounted(() => {
-  typeEffect()
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  if (!prefersReducedMotion) {
+    timer = setTimeout(typeEffect, 2000)
+  }
   loadBanners()
   loadProducts()
 })

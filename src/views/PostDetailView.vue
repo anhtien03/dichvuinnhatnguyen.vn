@@ -83,6 +83,9 @@
         <img
           v-if="post.banner_image || post.thumbnail"
           :src="post.banner_image || post.thumbnail"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
           :alt="post.title"
           class="w-full h-full object-cover object-center filter brightness-[0.95]"
         />
@@ -424,6 +427,8 @@
                   <div v-if="relPost.thumbnail" class="w-20 h-20 rounded-xl overflow-hidden bg-slate-100 shrink-0">
                     <img
                       :src="relPost.thumbnail"
+                      loading="lazy"
+                      decoding="async"
                       :alt="relPost.title"
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
@@ -548,6 +553,8 @@
                   <div class="w-14 h-14 rounded-xl overflow-hidden bg-slate-100 shrink-0 border border-slate-100">
                     <img
                       :src="prod.image || '/logo.png'"
+                      loading="lazy"
+                      decoding="async"
                       :alt="prod.name"
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform"
                     />
@@ -826,7 +833,7 @@ const parsedData = computed(() => {
   return { html: finalHtml, toc: items }
 })
 
-const renderedContent = computed(() => parsedData.value.html)
+const renderedContent = computed(() => String(parsedData.value.html || '').replace(/<(\/?)h1\b/gi, '<$1h2'))
 const tocItems = computed(() => parsedData.value.toc)
 
 function scrollToSection(id) {
@@ -904,32 +911,66 @@ async function loadSidebarData() {
   }
 }
 
+let requestVersion = 0
 async function fetchPost() {
+  const version = ++requestVersion
+  const currentPath = route.path
+  const isCurrent = () => version === requestVersion && route.path === currentPath
+  post.value = null
   try {
     isLoading.value = true
     const slug = route.params.slug
     const res = await api.getPostBySlug(slug)
+    if (!isCurrent()) return
     if (res.data) {
       post.value = res.data
 
       // Apply dynamic SEO
+      const canonicalPostUrl = `https://dichvuinnhatnguyen.vn/tin-tuc/${post.value.slug}`
+      const publishedDate = post.value.published_at || post.value.created_at
+      const modifiedDate = post.value.updated_at || publishedDate
       setMetaTags({
         title: post.value.meta_title || `${post.value.title} - Cẩm Nang In Ấn`,
         description: post.value.meta_description || post.value.excerpt || 'Cẩm nang hướng dẫn kỹ thuật xuất file in và chọn chất liệu in ấn tại Xưởng In Nhật Nguyên.',
         image: post.value.thumbnail || 'https://dichvuinnhatnguyen.vn/logo.png',
-        url: window.location.href,
+        url: canonicalPostUrl,
         type: 'article',
         schema: {
           '@context': 'https://schema.org',
-          '@type': 'Article',
-          headline: post.value.title,
-          description: post.value.excerpt || post.value.meta_description,
-          image: post.value.thumbnail || 'https://dichvuinnhatnguyen.vn/logo.png',
-          datePublished: post.value.published_at || post.value.created_at,
-          author: {
-            '@type': 'Organization',
-            name: 'Xưởng In Ấn Nhật Nguyên'
-          }
+          '@graph': [
+            {
+              '@type': 'Article',
+              headline: post.value.title,
+              description: post.value.excerpt || post.value.meta_description,
+              image: post.value.thumbnail || 'https://dichvuinnhatnguyen.vn/logo.png',
+              datePublished: publishedDate,
+              dateModified: modifiedDate,
+              mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': canonicalPostUrl
+              },
+              author: {
+                '@type': 'Organization',
+                name: 'Xưởng In Ấn Nhật Nguyên'
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'Xưởng In Ấn Nhật Nguyên',
+                logo: {
+                  '@type': 'ImageObject',
+                  url: 'https://dichvuinnhatnguyen.vn/logo.png'
+                }
+              }
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://dichvuinnhatnguyen.vn/' },
+                { '@type': 'ListItem', position: 2, name: 'Cẩm nang in ấn', item: 'https://dichvuinnhatnguyen.vn/tin-tuc' },
+                { '@type': 'ListItem', position: 3, name: post.value.title, item: canonicalPostUrl }
+              ]
+            }
+          ]
         }
       })
 
@@ -942,10 +983,12 @@ async function fetchPost() {
       })
     }
   } catch (err) {
+    if (!isCurrent()) return
+    if (err.status === 404) document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, follow')
     console.error('Failed to load post', err)
     post.value = null
   } finally {
-    isLoading.value = false
+    if (isCurrent()) isLoading.value = false
   }
 }
 
@@ -961,6 +1004,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  requestVersion++
   window.removeEventListener('scroll', handleScroll)
 })
 </script>
@@ -1166,6 +1210,52 @@ onUnmounted(() => {
   margin: 1.5rem 0;
   font-style: italic;
   color: #78350f;
+}
+
+/* Tables in Article */
+.post-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.925rem;
+  line-height: 1.6;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+.post-content thead {
+  background-color: #f1f5f9;
+}
+
+.post-content th {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  font-weight: 700;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.post-content td {
+  padding: 0.75rem 1rem;
+  text-align: left;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+
+.post-content tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+@media (max-width: 768px) {
+  .post-content table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
 /* Hide scrollbar for tabs */

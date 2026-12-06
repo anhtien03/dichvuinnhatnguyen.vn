@@ -4,11 +4,11 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <!-- Breadcrumb Skeleton -->
       <div class="flex items-center gap-2 mb-6">
-        <div class="h-3 w-16 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-16 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
         <span class="text-slate-300">/</span>
-        <div class="h-3 w-20 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-20 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
         <span class="text-slate-300">/</span>
-        <div class="h-3 w-28 bg-slate-200/80 rounded-md animate-pulse"></div>
+        <div class="h-3 w-28 bg-slate-200/80 rounded-md motion-safe:animate-pulse"></div>
       </div>
 
       <!-- Main Layout Skeleton -->
@@ -17,16 +17,16 @@
           <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm space-y-4">
             <div class="relative aspect-[4/3] rounded-2xl bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 border border-slate-100 flex flex-col items-center justify-center p-6 text-center">
               <div class="relative flex items-center justify-center mb-3">
-                <span class="absolute inline-flex h-20 w-20 rounded-full bg-brand-blue/15 animate-ping"></span>
+                <span class="absolute inline-flex h-20 w-20 rounded-full bg-brand-blue/15 motion-safe:animate-ping"></span>
                 <div class="relative w-16 h-16 rounded-2xl bg-white shadow-lg border border-slate-100 flex items-center justify-center p-2.5">
-                  <img src="/logo-icon.png" alt="In Nhật Nguyên" class="w-full h-full object-contain animate-pulse" />
+                  <img src="/logo-icon.png" alt="In Nhật Nguyên" class="w-full h-full object-contain motion-safe:animate-pulse" />
                 </div>
               </div>
               <div class="flex items-center justify-center gap-1.5 mb-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-bounce" style="animation-delay: -0.3s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-pink-500 animate-bounce" style="animation-delay: -0.15s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-bounce" style="animation-delay: 0s;"></span>
-                <span class="w-2.5 h-2.5 rounded-full bg-slate-900 animate-bounce" style="animation-delay: 0.15s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 motion-safe:animate-bounce" style="animation-delay: -0.3s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-pink-500 motion-safe:animate-bounce" style="animation-delay: -0.15s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 motion-safe:animate-bounce" style="animation-delay: 0s;"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-900 motion-safe:animate-bounce" style="animation-delay: 0.15s;"></span>
               </div>
               <span class="text-xs font-black text-slate-800 tracking-tight block">Xưởng In Nhật Nguyên</span>
               <span class="text-[11px] text-slate-400 block mt-0.5">Đang tải thông số kỹ thuật ấn phẩm...</span>
@@ -36,13 +36,13 @@
 
         <div class="lg:col-span-7 space-y-6">
           <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-3">
-            <div class="h-3 w-24 bg-blue-100 rounded-md animate-pulse"></div>
-            <div class="h-7 w-3/4 bg-slate-200/80 rounded-xl animate-pulse"></div>
-            <div class="h-4 w-full bg-slate-100 rounded-md animate-pulse"></div>
+            <div class="h-3 w-24 bg-blue-100 rounded-md motion-safe:animate-pulse"></div>
+            <div class="h-7 w-3/4 bg-slate-200/80 rounded-xl motion-safe:animate-pulse"></div>
+            <div class="h-4 w-full bg-slate-100 rounded-md motion-safe:animate-pulse"></div>
           </div>
           <div class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-4">
-            <div class="h-12 w-full bg-slate-50 rounded-xl animate-pulse border border-slate-100"></div>
-            <div class="h-12 w-full bg-slate-50 rounded-xl animate-pulse border border-slate-100"></div>
+            <div class="h-12 w-full bg-slate-50 rounded-xl motion-safe:animate-pulse border border-slate-100"></div>
+            <div class="h-12 w-full bg-slate-50 rounded-xl motion-safe:animate-pulse border border-slate-100"></div>
           </div>
         </div>
       </div>
@@ -68,7 +68,7 @@
           {{ product.categoryName }}
         </router-link>
         <span class="text-slate-300">/</span>
-        <span class="text-slate-800 font-bold truncate">{{ product.name }}</span>
+        <h1 class="text-slate-800 font-bold truncate">{{ product.name }}</h1>
       </nav>
 
       <!-- Main SEO Product H1 -->
@@ -88,6 +88,9 @@
               <img
                 :src="activeImage || product.image || '/logo.png'"
                 :alt="product.name"
+                fetchpriority="high"
+                loading="eager"
+                decoding="async"
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <span v-if="product.tag" class="absolute top-3 right-3 px-3 py-1 rounded-lg bg-brand-gold text-slate-950 font-black text-xs shadow-md">
@@ -111,7 +114,7 @@
                   activeImage === img ? 'border-brand-blue ring-2 ring-brand-blue/30 scale-105' : 'border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100'
                 ]"
               >
-                <img :src="img" :alt="product.name" class="w-full h-full object-cover" />
+                <img decoding="async" :src="img" :alt="product.name" class="w-full h-full object-cover" />
               </button>
             </div>
 
@@ -851,7 +854,7 @@ const formattedDescription = computed(() => {
   }
   const str = String(raw).trim()
   if (/<[a-z][\s\S]*>/i.test(str)) {
-    return str
+    return str.replace(/<(\/?)h1\b/gi, '<$1h2')
   }
   return str
     .split(/\n{2,}/)
@@ -862,69 +865,94 @@ const formattedDescription = computed(() => {
 function applyProductSEO(prod) {
   if (!prod) return
   const plainDesc = stripHtml(prod.description)
-  const productUrl = prod.canonical_url || `https://dichvuinnhatnguyen.vn/san-pham/${prod.slug}`
+  const canonicalProductUrl = `https://dichvuinnhatnguyen.vn/san-pham/${prod.slug}`
+  const basePrice = Number(prod.base_price)
+  const minQty = Number(prod.min_quantity) || 1
+  const productSchema = {
+    '@type': 'Product',
+    name: prod.name,
+    description: prod.meta_description || plainDesc || 'Sản phẩm in ấn chất lượng cao tại Xưởng In Nhật Nguyên',
+    image: typeof prod.image === 'string' && prod.image ? new URL(prod.image, 'https://dichvuinnhatnguyen.vn/').href : undefined,
+    sku: `NN-${prod.id || prod.slug || 'IN-AN'}`,
+    mpn: `NN-${prod.id || 'PRODUCT'}`,
+    brand: {
+      '@type': 'Brand',
+      name: 'In Ấn Nhật Nguyên'
+    },
+    ...(basePrice > 0 ? {
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'VND',
+        price: basePrice,
+        availability: 'https://schema.org/InStock',
+        url: canonicalProductUrl,
+        ...(minQty > 1 ? {
+          eligibleQuantity: {
+            '@type': 'QuantitativeValue',
+            minValue: minQty,
+            unitText: prod.unit || 'cái'
+          }
+        } : {})
+      }
+    } : {})
+  }
+
+  const breadcrumbItems = [
+    { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://dichvuinnhatnguyen.vn/' },
+    { '@type': 'ListItem', position: 2, name: 'Sản phẩm', item: 'https://dichvuinnhatnguyen.vn/san-pham' }
+  ]
+  if (prod.category?.slug) {
+    breadcrumbItems.push({
+      '@type': 'ListItem',
+      position: 3,
+      name: prod.category.name || prod.categoryName || 'Danh mục',
+      item: `https://dichvuinnhatnguyen.vn/danh-muc/${prod.category.slug}`
+    })
+  }
+  breadcrumbItems.push({
+    '@type': 'ListItem',
+    position: breadcrumbItems.length + 1,
+    name: prod.name,
+    item: canonicalProductUrl
+  })
   setMetaTags({
     title: prod.meta_title || `${prod.name} Giá Gốc Tận Xưởng TP.HCM - Tính Giá Online | In Ấn Nhật Nguyên`,
     description: prod.meta_description || plainDesc || `Đặt in ${prod.name} giá gốc tận xưởng tại TP.HCM, hỗ trợ tính giá online, duyệt file miễn phí và giao hàng nhanh 24H tại In Ấn Nhật Nguyên.`,
     keywords: prod.meta_keywords || `${prod.name}, in ${prod.name} tphcm, bao gia ${prod.name}, xuong in nhat nguyen`,
     image: prod.image,
-    url: productUrl,
+    url: canonicalProductUrl,
     type: 'product',
-    schema: [
-      {
-        '@type': 'Product',
-        name: prod.name,
-        description: prod.meta_description || plainDesc || `Dịch vụ ${prod.name} chất lượng cao tại Xưởng In Nhật Nguyên TP.HCM`,
-        image: prod.image ? (prod.image.startsWith('http') ? prod.image : `https://dichvuinnhatnguyen.vn${prod.image}`) : 'https://dichvuinnhatnguyen.vn/logo.png',
-        sku: `NN-${prod.id || prod.slug || 'IN-AN'}`,
-        mpn: `NN-${prod.id || 'PRODUCT'}`,
-        brand: {
-          '@type': 'Brand',
-          name: 'In Ấn Nhật Nguyên'
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        productSchema,
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbItems
         },
-        aggregateRating: {
-          '@type': 'AggregateRating',
-          ratingValue: '4.9',
-          reviewCount: '156',
-          bestRating: '5',
-          worstRating: '1'
-        },
-        offers: {
-          '@type': 'Offer',
-          price: (prod.base_price && prod.base_price > 0) ? prod.base_price : 500,
-          priceCurrency: 'VND',
-          priceValidUntil: '2027-12-31',
-          itemCondition: 'https://schema.org/NewCondition',
-          availability: 'https://schema.org/InStock',
-          url: productUrl,
-          seller: {
-            '@type': 'Organization',
-            name: 'Xưởng In Ấn Nhật Nguyên'
-          }
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: `Đặt in ${prod.name} cần chuẩn bị file thiết kế như thế nào?`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Quý khách gửi file AI, PDF, Corel hoặc ảnh độ phân giải cao (>= 300 DPI, hệ màu CMYK, chừa tràn lề 1.5-2mm). Nếu chưa có file, Nhật Nguyên hỗ trợ chỉnh sửa và lên mẫu nhanh.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: `Thời gian sản xuất và giao hàng ${prod.name} tại TP.HCM bao lâu?`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Xưởng hỗ trợ in nhanh lấy liền trong ngày đối với đơn gấp và giao hàng tận nơi tại TP.HCM cũng như gửi chành xe đi các tỉnh toàn quốc.'
+              }
+            }
+          ]
         }
-      },
-      {
-        '@type': 'FAQPage',
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: `Đặt in ${prod.name} cần chuẩn bị file thiết kế như thế nào?`,
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Quý khách gửi file AI, PDF, Corel hoặc ảnh độ phân giải cao (>= 300 DPI, hệ màu CMYK, chừa tràn lề 1.5-2mm). Nếu chưa có file, Nhật Nguyên hỗ trợ chỉnh sửa và lên mẫu nhanh.'
-            }
-          },
-          {
-            '@type': 'Question',
-            name: `Thời gian sản xuất và giao hàng ${prod.name} tại TP.HCM bao lâu?`,
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: `Xưởng hỗ trợ in nhanh lấy liền trong ngày đối với đơn gấp và giao hàng tận nơi tại TP.HCM cũng như gửi chành xe đi các tỉnh toàn quốc.`
-            }
-          }
-        ]
-      }
-    ]
+      ]
+    }
   })
 
   // Chỉ bắn page_view sau khi đã cập nhật đúng <title> động của sản phẩm
@@ -937,11 +965,17 @@ function applyProductSEO(prod) {
   })
 }
 
+let requestVersion = 0
 async function loadProduct() {
+  const version = ++requestVersion
+  const currentPath = route.path
+  const isCurrent = () => version === requestVersion && route.path === currentPath
+  product.value = null
   const slug = route.params.slug
   isLoading.value = true
   try {
     const res = await api.getProductBySlug(slug)
+    if (!isCurrent()) return
     if (res?.data) {
       const p = res.data
       let pSpecs = p.specs
@@ -964,13 +998,19 @@ async function loadProduct() {
         ]
       }
       activeImage.value = p.image || ''
-      applyProductSEO(product.value)
+      try {
+        applyProductSEO(product.value)
+      } catch {
+        console.warn('Product SEO metadata update failed')
+      }
       return
     }
   } catch (err) {
-    // API error
+    if (!isCurrent()) return
+    if (err.status === 404) document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, follow')
+    console.warn('Product data request failed')
   } finally {
-    isLoading.value = false
+    if (isCurrent()) isLoading.value = false
   }
   product.value = null
 }
@@ -978,7 +1018,7 @@ async function loadProduct() {
 onMounted(() => {
   loadProduct()
   window.addEventListener('scroll', handleScroll, { passive: true })
-  api.getProducts().then(res => {
+  api.getProducts({ compact: 1 }).then(res => {
     if (res?.data?.length) {
       allProducts.value = res.data
     }
@@ -986,6 +1026,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  requestVersion++
   window.removeEventListener('scroll', handleScroll)
 })
 

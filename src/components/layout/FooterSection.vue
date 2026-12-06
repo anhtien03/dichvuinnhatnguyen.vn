@@ -133,6 +133,15 @@
 
 <script setup>
 import { MapPin, Phone, Mail, Clock } from 'lucide-vue-next'
-import { categories } from '../../data/categories'
+// Preserve the six established footer service labels and layout.
+// Catalog discovery (including new categories) belongs to the dynamic Mega Menu.
+const categories = [
+  { id: 'office', slug: 'an-pham-van-phong', name: 'Ấn Phẩm Văn Phòng' },
+  { id: 'marketing', slug: 'tiep-thi-quang-cao', name: 'Tiếp Thị & Quảng Cáo' },
+  { id: 'labels', slug: 'tem-nhan-decal', name: 'Tem Nhãn & Decal' },
+  { id: 'packaging', slug: 'hop-giay-tui-giay', name: 'Bao Bì & Hộp Giấy' },
+  { id: 'events', slug: 'su-kien-trien-lam', name: 'Sự Kiện & Triển Lãm' },
+  { id: 'gifts', slug: 'lich-bao-li-xi-qua-tang', name: 'Lịch & Quà Tặng' }
+]
 import { siteSettings } from '../../data/siteSettings'
 </script>

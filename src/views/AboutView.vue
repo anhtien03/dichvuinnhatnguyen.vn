@@ -508,10 +508,10 @@ const resumeWorkflow = () => {
 
 onMounted(() => {
   setMetaTags({
-    title: 'Giới Thiệu Xưởng In Nhật Nguyên - Nhanh, Đẹp, Giá Gốc Tận Xưởng TPHCM',
-    description: 'Tìm hiểu Xưởng In Ấn Nhật Nguyên tại Quận 12 TP.HCM: hơn 8 năm kinh nghiệm in Offset & Kỹ thuật số, máy in công nghiệp hiện đại, quy trình khép kín, giá gốc tận xưởng.',
-    keywords: 'giới thiệu xưởng in nhật nguyên, xưởng in offset quận 12, xưởng in nhanh tphcm, in ấn nhật nguyên',
-    url: '/gioi-thieu'
+    title: 'Giới Thiệu Xưởng In Ấn Nhật Nguyên - Nhanh, Đẹp, Giá Tốt',
+    description: 'Xưởng In Ấn Nhật Nguyên tại Quận 12, TP.HCM với hơn 8 năm kinh nghiệm in Offset & Kỹ thuật số trực tiếp tại xưởng, kiểm tra file miễn phí, đổi trả nếu lỗi sản xuất.',
+    keywords: 'giới thiệu xưởng in nhật nguyên, xưởng in trực tiếp tphcm, in offset quận 12, in nhanh kts',
+    url: 'https://dichvuinnhatnguyen.vn/gioi-thieu'
   })
   startWorkflowAutoPlay()
 })

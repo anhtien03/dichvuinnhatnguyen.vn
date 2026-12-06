@@ -10,6 +10,8 @@ if ('scrollRestoration' in history) {
   history.scrollRestoration = 'manual'
 }
 
+// Browser-rendered snapshots are not Vue SSR output; mount normally, not hydrate.
+document.querySelectorAll('script[data-seo-snapshot]').forEach(node => node.remove())
 const app = createApp(App)
 
 // Tự động tải lại trang khi phát hiện bản build mới (Vite Chunk Mismatch Recovery)
@@ -36,5 +38,10 @@ app.use(createPinia())
 app.use(router)
 app.directive('reveal', vReveal)
 
-app.mount('#app')
+// Resolve the initial lazy route before mounting the shared layout.
+// Otherwise the footer can paint above the still-empty router view.
+router.isReady().then(() => app.mount('#app')).catch(error => {
+  console.error('[Initial navigation]', error)
+  app.mount('#app')
+})
 

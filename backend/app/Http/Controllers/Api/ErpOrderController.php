@@ -66,27 +66,9 @@ class ErpOrderController extends Controller
         ]);
     }
 
-    private function buildNextOrderCode(string $dateStr, ?int $excludeId = null): string
+    private function buildNextOrderCode(string $dateStr, bool $reserve = true): string
     {
-        $prefix = "NN-{$dateStr}-";
-
-        $codes = ErpOrder::where('code', 'like', "{$prefix}%")
-            ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
-            ->lockForUpdate()
-            ->pluck('code');
-
-        $maxNum = 0;
-        foreach ($codes as $code) {
-            if (preg_match('/-(\d+)$/', $code, $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNum) {
-                    $maxNum = $num;
-                }
-            }
-        }
-
-        $nextNum = str_pad($maxNum + 1, 3, '0', STR_PAD_LEFT);
-        return $prefix . $nextNum;
+        return \App\Services\ErpCodeSequence::next('erp_orders', "NN-{$dateStr}-", $reserve);
     }
 
     public function generateNextCode(Request $request)
@@ -111,7 +93,7 @@ class ErpOrderController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'code' => $this->buildNextOrderCode($dateStr, $excludeId)
+            'code' => $this->buildNextOrderCode($dateStr, false)
         ]);
     }
 
@@ -356,7 +338,7 @@ class ErpOrderController extends Controller
             'followers' => 'nullable|string',
             'order_date' => 'nullable|date',
             'notes' => 'nullable|string',
-            'production_stage' => 'nullable|string',
+            'production_stage' => 'nullable|string|in:cho_duyet_file,thiet_ke,gui_file_in,dang_in,gia_cong,da_in_xong,dang_giao,hoan_thanh',
             'is_vat_required' => 'nullable|boolean',
             'invoice_number' => 'nullable|string',
             'invoice_date' => 'nullable|date',
@@ -369,11 +351,28 @@ class ErpOrderController extends Controller
             'shipping_fee_customer' => 'nullable|numeric|min:0',
             'shipping_fee_shop' => 'nullable|numeric|min:0',
             'surcharge' => 'nullable|numeric|min:0',
-            'items' => 'nullable|array',
+            'items' => 'sometimes|required|array|min:1',
+            'items.*.product_name' => 'required|string',
+            'items.*.quantity' => 'required|numeric|min:0.01',
+            'items.*.unit' => 'nullable|string',
+            'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.discount_type' => 'nullable|string',
+            'items.*.discount_value' => 'nullable|numeric|min:0',
+            'items.*.supplier_id' => 'nullable|integer',
+            'items.*.supplier_name' => 'nullable|string',
+            'items.*.cost_price' => 'nullable|numeric|min:0',
+            'items.*.vat_input_rate' => 'nullable|numeric|min:0',
+            'items.*.vat_input_deductible' => 'nullable|boolean',
+            'items.*.specifications' => 'nullable|string',
         ]);
 
-        return DB::transaction(function () use ($order, $validated) {
+        return DB::transaction(function () use ($order, $validated, $request) {
+            $order = ErpOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (isset($validated['production_stage']) && $validated['production_stage'] !== $order->production_stage) {
+                abort_unless($request->user()->hasPermission('orders.stage'), 403);
+            }
             if (isset($validated['items'])) {
+                abort_if(DB::table('erp_supplier_payments')->whereIn('order_item_id', $order->items()->select('id'))->exists(), 409, 'Đơn đã phát sinh thanh toán nhà cung cấp; không thể thay thế dòng sản phẩm.');
                 // Remove existing items and recreate
                 $order->items()->delete();
                 $subtotal = 0;
@@ -470,7 +469,11 @@ class ErpOrderController extends Controller
             if (isset($validated['printer_name'])) $order->printer_name = $validated['printer_name'];
             if (isset($validated['followers'])) $order->followers = $validated['followers'];
             if (isset($validated['notes'])) $order->notes = $validated['notes'];
-            if (isset($validated['production_stage'])) $order->production_stage = $validated['production_stage'];
+            if (isset($validated['production_stage'])) {
+                $order->production_stage = $validated['production_stage'];
+                if ($order->production_stage === 'hoan_thanh') $order->status = 'completed';
+                elseif ($order->status === 'completed') $order->status = 'in_progress';
+            }
             if (isset($validated['is_vat_required'])) $order->is_vat_required = $validated['is_vat_required'];
             if (isset($validated['invoice_number'])) $order->invoice_number = $validated['invoice_number'];
             if (isset($validated['invoice_date'])) $order->invoice_date = $validated['invoice_date'];
@@ -481,7 +484,7 @@ class ErpOrderController extends Controller
                 $expectedPrefix = "NN-{$newDateStr}-";
 
                 if (!str_starts_with($order->code, $expectedPrefix)) {
-                    $order->code = $this->buildNextOrderCode($newDateStr, $order->id);
+                    $order->code = $this->buildNextOrderCode($newDateStr);
                 }
 
                 $order->created_at = $parsedDate->setTimeFrom($order->created_at ?? now());
@@ -508,6 +511,8 @@ class ErpOrderController extends Controller
         $order->production_stage = $validated['stage'];
         if ($validated['stage'] === 'hoan_thanh') {
             $order->status = 'completed';
+        } elseif ($order->status === 'completed') {
+            $order->status = 'in_progress';
         }
         $order->save();
 
@@ -530,6 +535,8 @@ class ErpOrderController extends Controller
             'paid_at' => 'nullable|date',
         ]);
 
+        return \App\Services\ErpIdempotency::run($request, 'order-payment:'.$id, $validated, function () use ($id, $validated) {
+        $order = ErpOrder::whereKey($id)->lockForUpdate()->firstOrFail();
         $order->payments()->create([
             'amount' => $validated['amount'],
             'payment_method' => $validated['payment_method'] ?? 'bank_acb',
@@ -545,6 +552,8 @@ class ErpOrderController extends Controller
             $order->payment_status = 'paid';
         } elseif ($newPaidTotal > 0) {
             $order->payment_status = 'partial';
+        } else {
+            $order->payment_status = 'unpaid';
         }
         $order->save();
 
@@ -553,6 +562,7 @@ class ErpOrderController extends Controller
             'message' => 'Đã thêm lượt thanh toán',
             'data' => $order->load('payments')
         ]);
+        });
     }
 
     public function requestDelete(Request $request, $id)
@@ -570,8 +580,11 @@ class ErpOrderController extends Controller
 
     public function destroy($id)
     {
-        $order = ErpOrder::findOrFail($id);
-        $order->delete();
+        DB::transaction(function () use ($id) {
+            $order = ErpOrder::whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_if($order->paid_amount > 0 || $order->payments()->exists() || DB::table('erp_supplier_payments')->whereIn('order_item_id', $order->items()->select('id'))->exists() || DB::table('erp_cashbook_entries')->where('order_id', $id)->exists(), 409, 'Không thể xóa đơn đã phát sinh giao dịch.');
+            $order->delete();
+        });
 
         return response()->json([
             'status' => 'success',

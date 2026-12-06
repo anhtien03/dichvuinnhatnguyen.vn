@@ -89,8 +89,8 @@ const printItems = [
   { id: 'phieu-qua-tang', name: 'Phiếu Quà Tặng', icon: Gift, link: '/danh-muc/tiep-thi-quang-cao' },
 
   // Hàng 2
-  { id: 'hop-giay', name: 'Hộp Giấy', icon: Package, link: '/danh-muc/bao-bi-tui-giay' },
-  { id: 'tui-giay', name: 'Túi giấy', icon: ShoppingBag, link: '/danh-muc/bao-bi-tui-giay' },
+  { id: 'hop-giay', name: 'Hộp Giấy', icon: Package, link: '/danh-muc/hop-giay-tui-giay' },
+  { id: 'tui-giay', name: 'Túi giấy', icon: ShoppingBag, link: '/danh-muc/hop-giay-tui-giay' },
   { id: 'nhan-dan', name: 'Nhãn Dán', icon: Stamp, link: '/danh-muc/tem-nhan-decal' },
   { id: 'mac-san-pham', name: 'Mác sản phẩm', icon: Tag, link: '/danh-muc/tem-nhan-decal' },
   { id: 'bieu-mau', name: 'Biểu Mẫu', icon: ClipboardList, link: '/danh-muc/an-pham-van-phong' },
@@ -98,7 +98,7 @@ const printItems = [
   { id: 'thuc-don', name: 'Thực Đơn', icon: UtensilsCrossed, link: '/danh-muc/tiep-thi-quang-cao' },
   { id: 'giay-ghi-chu', name: 'Giấy ghi chú', icon: StickyNote, link: '/danh-muc/an-pham-van-phong' },
   { id: 'phieu-bao-hanh', name: 'Phiếu bảo hành', icon: ShieldCheck, link: '/danh-muc/an-pham-van-phong' },
-  { id: 'thiep-moi', name: 'Thiệp Mời', icon: Heart, link: '/danh-muc/lich-so-tay' }
+  { id: 'thiep-moi', name: 'Thiệp Mời', icon: Heart, link: '/danh-muc/lich-bao-li-xi-qua-tang' }
 ]
 
 const displaySubtitle = computed(() => {

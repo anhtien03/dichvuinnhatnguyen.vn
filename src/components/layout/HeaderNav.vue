@@ -211,7 +211,7 @@
             <!-- Mobile Hamburger Toggle -->
             <button
               type="button"
-              @click="isMobileMenuOpen = true"
+              @click="isMobileMenuOpen = true; loadProductsForSearch()"
               class="p-2 sm:p-2.5 text-slate-700 hover:text-brand-blue hover:bg-slate-100 rounded-xl lg:hidden transition-colors"
               aria-label="Menu"
             >
@@ -314,7 +314,7 @@
           @mouseleave="handleMouseLeave"
         >
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden">
+            <div class="bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-200/90 overflow-hidden mega-menu-reveal">
               
               <!-- THANH TAB PHÂN NGÀNH TRONG DROPDOWN (Màu sáng tinh tế, bỏ hoàn toàn nền đen) -->
               <div class="bg-slate-50 border-b border-slate-200/80 px-4 sm:px-6 py-2.5 flex items-center gap-1.5 overflow-x-auto scrollbar-none select-none">
@@ -323,6 +323,7 @@
                   :key="cat.id"
                   type="button"
                   @mouseenter="selectedCategoryTabId = cat.id"
+                  @click="selectedCategoryTabId = cat.id"
                   class="px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 rounded-xl cursor-pointer"
                   :class="selectedCategoryTabId === cat.id
                     ? 'bg-brand-blue text-white shadow-sm font-black'
@@ -358,11 +359,11 @@
                           v-for="(item, itemIdx) in col.items"
                           :key="itemIdx"
                         >
-                          <a
-                            href="javascript:void(0)"
-                            @click="handleItemClick(item)"
+                          <router-link
+                            :to="item.href"
+                            @click="isMegaOpen = false"
                             class="group/item flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
-                            :title="item.hasDetail ? 'Bấm để xem thông số & bảng giá' : 'Nhận in theo yêu cầu - Bấm để nhận báo giá nhanh trong 15p'"
+                            :title="item.hasDetail ? 'Bấm để xem thông số & bảng giá' : 'Xem toàn bộ danh mục'"
                           >
                             <span class="flex items-center gap-2 text-slate-700 group-hover/item:text-brand-blue group-hover/item:font-bold group-hover/item:translate-x-1 transition-all">
                               <span
@@ -387,7 +388,7 @@
                                 {{ item.badge }}
                               </span>
                             </div>
-                          </a>
+                          </router-link>
                         </li>
                       </ul>
                     </div>
@@ -403,9 +404,9 @@
                           v-for="(subItem, subIdx) in col.subitems"
                           :key="subIdx"
                         >
-                          <a
-                            href="javascript:void(0)"
-                            @click="handleItemClick(subItem)"
+                          <router-link
+                            :to="subItem.href"
+                            @click="isMegaOpen = false"
                             class="group/item flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-slate-50 transition-all cursor-pointer"
                           >
                             <span class="flex items-center gap-2 text-slate-700 group-hover/item:text-brand-blue group-hover/item:font-bold group-hover/item:translate-x-1 transition-all">
@@ -415,7 +416,7 @@
                             <span v-if="subItem.badge" class="text-[9px] px-1.5 py-0.5 rounded font-bold bg-amber-100 text-amber-800 shrink-0 ml-2">
                               {{ subItem.badge }}
                             </span>
-                          </a>
+                          </router-link>
                         </li>
                       </ul>
                     </div>
@@ -555,9 +556,9 @@
                     </span>
                     <ul class="space-y-1 pl-1 text-slate-600">
                       <li v-for="(mItem, mIdx) in col.items" :key="mIdx">
-                        <a
-                          href="javascript:void(0)"
-                          @click="handleMobileItemClick(mItem)"
+                        <router-link
+                            :to="mItem.href"
+                            @click="isMobileMenuOpen = false"
                           class="flex items-center justify-between py-1 text-xs hover:text-brand-blue"
                         >
                           <span class="line-clamp-1">• {{ mItem.name }}</span>
@@ -567,7 +568,7 @@
                           >
                             {{ mItem.badge }}
                           </span>
-                        </a>
+                        </router-link>
                       </li>
                     </ul>
                   </div>
@@ -636,16 +637,15 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Search, ChevronDown, ChevronRight, Menu, X, Phone, Calculator, PhoneCall,
   Sparkles, ArrowRight, Zap, CheckCircle2, Loader2
 } from 'lucide-vue-next'
-import { categories } from '../../data/categories'
 import { siteSettings } from '../../data/siteSettings'
-import { megaMenuData } from '../../data/megaMenuData'
-import { api } from '../../services/api'
+import { buildMegaMenu } from '../../data/megaMenuData'
+import { apiRequest } from '../../services/api'
 import { usePageLoader } from '../../composables/usePageLoader'
 import { useQuoteStore } from '../../stores/quote'
 import SearchModal from '../common/SearchModal.vue'
@@ -666,21 +666,41 @@ const searchQuery = ref('')
 const isSearchDropdownOpen = ref(false)
 const searchContainerRef = ref(null)
 const allProducts = ref([])
+const catalogCategories = ref([])
+const megaMenuData = computed(() => buildMegaMenu(allProducts.value, catalogCategories.value))
+let catalogRequest = null
+let catalogLoadedAt = 0
+let catalogTimer = null
+let catalogAbort = null
+let disposed = false
 
 function formatCurrency(val) {
   if (!val && val !== 0) return '0'
   return new Intl.NumberFormat('vi-VN').format(val)
 }
 
-async function loadProductsForSearch() {
-  try {
-    const res = await api.getProducts({ compact: 1 }).catch(() => null)
-    if (res?.data && Array.isArray(res.data)) {
-      allProducts.value = res.data.filter(p => p.is_active !== false)
-    }
-  } catch (e) {
+function loadProductsForSearch() {
+  if (catalogRequest) return catalogRequest
+  if (Date.now() - catalogLoadedAt < 30000) return Promise.resolve()
+  catalogAbort = new AbortController()
+  const signal = catalogAbort.signal
+  const timeout = setTimeout(() => catalogAbort?.abort(), 8000)
+  catalogRequest = Promise.all([
+    apiRequest('/products?compact=1', { cache: 'no-store', signal }),
+    apiRequest('/categories', { cache: 'no-store', signal })
+  ]).then(([products, categories]) => {
+    if (!Array.isArray(products.data) || !Array.isArray(categories.data)) throw new Error('Invalid catalog')
+    if (disposed) return
+    allProducts.value = products.data.filter(p => p.is_active !== false)
+    catalogCategories.value = categories.data
+    catalogLoadedAt = Date.now()
+  }).catch(() => {
+    if (disposed) return
     allProducts.value = []
-  }
+    catalogCategories.value = []
+    catalogLoadedAt = 0
+  }).finally(() => { clearTimeout(timeout); catalogRequest = null; catalogAbort = null })
+  return catalogRequest
 }
 
 const suggestedProducts = computed(() => {
@@ -696,6 +716,7 @@ const suggestedProducts = computed(() => {
 })
 
 function handleSearchFocus(e) {
+  loadProductsForSearch()
   // Auto-clear on Focus: Tự động xóa sạch từ khóa cũ khi người dùng click vào ô tìm kiếm
   searchQuery.value = ''
   isSearchDropdownOpen.value = true
@@ -730,20 +751,37 @@ function handleClickOutside(e) {
   }
 }
 
+function refreshVisibleCatalog() {
+  if (!document.hidden && (isMegaOpen.value || isMobileMenuOpen.value || isSearchDropdownOpen.value)) loadProductsForSearch()
+}
+
+watch(megaMenuData, groups => {
+  if (!groups.some(g => g.id === selectedCategoryTabId.value)) selectedCategoryTabId.value = groups[0]?.id ?? null
+  if (!groups.some(g => g.id === expandedMobileCategory.value)) expandedMobileCategory.value = null
+})
+
 onMounted(() => {
   loadProductsForSearch()
+  catalogTimer = setInterval(refreshVisibleCatalog, 30000)
+  document.addEventListener('visibilitychange', refreshVisibleCatalog)
   document.addEventListener('click', handleClickOutside)
 })
 
 onUnmounted(() => {
+  disposed = true
+  clearInterval(catalogTimer)
+  clearTimeout(leaveTimeout)
+  catalogAbort?.abort()
+  document.removeEventListener('visibilitychange', refreshVisibleCatalog)
   document.removeEventListener('click', handleClickOutside)
 })
 
 const currentCategoryData = computed(() => {
-  return megaMenuData.find(m => m.id === selectedCategoryTabId.value) || megaMenuData[1] || megaMenuData[0]
+  return megaMenuData.value.find(m => m.id === selectedCategoryTabId.value) || megaMenuData.value[0]
 })
 
 function openMegaMenu() {
+  loadProductsForSearch()
   if (leaveTimeout) {
     clearTimeout(leaveTimeout)
     leaveTimeout = null
@@ -777,34 +815,15 @@ function handleSearchQuoteClick() {
   }
 }
 
-function handleItemClick(item) {
-  isMegaOpen.value = false
-  if (item.hasDetail && item.slug) {
-    router.push(`/san-pham/${item.slug}`)
-  } else {
-    quoteStore.resetQuote()
-    quoteStore.setProductQuote({ id: null, name: item.name }, {}, 0)
-    router.push('/yeu-cau-bao-gia')
-  }
-}
-
-function handleFeaturedClick(featured) {
-  isMegaOpen.value = false
-  if (featured.hasDetail && featured.slug) {
-    router.push(`/san-pham/${featured.slug}`)
-  } else {
-    quoteStore.resetQuote()
-    quoteStore.setProductQuote({ id: null, name: featured.productName || featured.title }, {}, 0)
-    router.push('/yeu-cau-bao-gia')
-  }
-}
-
 function toggleMobileCategory(id) {
   expandedMobileCategory.value = expandedMobileCategory.value === id ? null : id
 }
 
-function handleMobileItemClick(item) {
-  isMobileMenuOpen.value = false
-  handleItemClick(item)
-}
 </script>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .mega-menu-reveal { animation: mega-menu-reveal 150ms ease-out; }
+  @keyframes mega-menu-reveal { from { opacity: .92; } to { opacity: 1; } }
+}
+</style>

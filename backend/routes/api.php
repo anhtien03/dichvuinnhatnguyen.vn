@@ -30,18 +30,18 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     // 1. Authentication (Public login)
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:public-login');
 
     // 2. Public Catalog & Quotes & Settings & Banners & Posts
-    Route::get('/categories', [CategoryController::class, 'index']);
-    Route::get('/categories/{slug}', [CategoryController::class, 'show']);
-    Route::get('/products', [ProductController::class, 'index']);
-    Route::get('/products/{slug}', [ProductController::class, 'show']);
-    Route::get('/banners', [BannerController::class, 'index']);
-    Route::get('/posts', [PostController::class, 'index']);
-    Route::get('/posts/{slug}', [PostController::class, 'show']);
-    Route::post('/quotes', [QuoteRequestController::class, 'store'])->middleware('throttle:10,1');
-    Route::get('/settings', [SettingController::class, 'index']);
+    Route::get('/categories', [CategoryController::class, 'index'])->middleware('throttle:catalog-categories');
+    Route::get('/categories/{slug}', [CategoryController::class, 'show'])->middleware('throttle:catalog-categories');
+    Route::get('/products', [ProductController::class, 'index'])->middleware('throttle:catalog-list');
+    Route::get('/products/{slug}', [ProductController::class, 'show'])->middleware('throttle:catalog-detail');
+    Route::get('/banners', [BannerController::class, 'index'])->middleware('throttle:catalog-display');
+    Route::get('/posts', [PostController::class, 'index'])->middleware('throttle:catalog-news');
+    Route::get('/posts/{slug}', [PostController::class, 'show'])->middleware('throttle:catalog-news');
+    Route::post('/quotes', [QuoteRequestController::class, 'store'])->middleware('throttle:public-quotes');
+    Route::get('/settings', [SettingController::class, 'index'])->middleware('throttle:catalog-display');
     Route::get('/sitemap.xml', [SitemapController::class, 'index']);
 
     // Public Real-View & Conversion Event Tracking (bot-filtered, 30m anti-F5 dedup)
@@ -49,7 +49,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/analytics/event', [AnalyticsController::class, 'recordEvent'])->middleware('throttle:60,1');
 
     // 3. Admin Protected Routes (Bearer Token via Sanctum & Granular RBAC Permissions)
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', \App\Http\Middleware\EnsureActiveAccount::class])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
 
@@ -59,17 +59,21 @@ Route::prefix('v1')->group(function () {
 
         // Quote Requests Management
         Route::get('/admin/quotes', [QuoteRequestController::class, 'index'])->middleware('permission:quotes.view');
+        Route::get('/admin/quotes/{id}/file', [QuoteRequestController::class, 'download'])->middleware('permission:quotes.view');
         Route::get('/admin/quotes/{id}', [QuoteRequestController::class, 'show'])->middleware('permission:quotes.view');
         Route::put('/admin/quotes/{id}', [QuoteRequestController::class, 'update'])->middleware('permission:quotes.process');
         Route::delete('/admin/quotes/{id}', [QuoteRequestController::class, 'destroy'])->middleware('permission:quotes.delete');
 
         // Categories Management
+        Route::get('/admin/categories', [CategoryController::class, 'index'])->middleware('permission:categories.manage');
+        Route::get('/admin/categories/{id}', [CategoryController::class, 'show'])->middleware('permission:categories.manage');
         Route::post('/admin/categories', [CategoryController::class, 'store'])->middleware('permission:categories.manage');
         Route::put('/admin/categories/{id}', [CategoryController::class, 'update'])->middleware('permission:categories.manage');
         Route::delete('/admin/categories/{id}', [CategoryController::class, 'destroy'])->middleware('permission:categories.manage');
 
         // Products Management
         Route::post('/admin/products', [ProductController::class, 'store'])->middleware('permission:products.manage');
+        Route::put('/admin/products/{id}/pricing', [ProductController::class, 'updatePricing'])->middleware('permission:pricing.manage');
         Route::put('/admin/products/{id}', [ProductController::class, 'update'])->middleware('permission:products.manage');
         Route::delete('/admin/products/{id}', [ProductController::class, 'destroy'])->middleware('permission:products.manage');
 

@@ -14,6 +14,7 @@ class ErpCashbookController extends Controller
 {
     public function index(Request $request)
     {
+        $request->validate(['per_page'=>'sometimes|integer|min:1|max:100']);
         $query = ErpCashbookEntry::with('order');
 
         if ($request->filled('type')) {
@@ -66,22 +67,18 @@ class ErpCashbookController extends Controller
             'category' => 'required|string',
             'amount' => 'required|numeric|min:1',
             'payment_method' => 'required|string|in:cash,bank_acb,bank_mb,bank_minh_nguyen,bank_truong_hung,other',
-            'order_id' => 'nullable|integer',
+            'order_id' => 'nullable|integer|exists:erp_orders,id',
             'funding_owner' => 'nullable|string|in:company,truong_hung,minh_nguyen',
             'payer_recipient' => 'nullable|string',
             'description' => 'required|string',
             'entry_date' => 'required|date',
         ]);
 
+        return \App\Services\ErpIdempotency::run($request, 'cashbook-create', $validated, function () use ($validated) {
         // Auto generate code PT-YYMM-XXX or PC-YYMM-XXX
         $prefix = ($validated['type'] === 'receipt') ? 'PT' : 'PC';
         $period = date('ym');
-        $last = ErpCashbookEntry::where('code', 'like', "{$prefix}-{$period}-%")->latest('id')->first();
-        $seq = 1;
-        if ($last && preg_match('/-(\d+)$/', $last->code, $m)) {
-            $seq = (int)$m[1] + 1;
-        }
-        $code = sprintf("%s-%s-%03d", $prefix, $period, $seq);
+        $code = \App\Services\ErpCodeSequence::next('erp_cashbook_entries', "{$prefix}-{$period}-");
 
         $entry = ErpCashbookEntry::create([
             'code' => $code,
@@ -102,6 +99,7 @@ class ErpCashbookController extends Controller
             'message' => 'Đã tạo phiếu sổ quỹ',
             'data' => $entry->load('order')
         ], 201);
+        });
     }
 
     public function show($id)
@@ -122,7 +120,7 @@ class ErpCashbookController extends Controller
             'category' => 'sometimes|required|string',
             'amount' => 'sometimes|required|numeric|min:1',
             'payment_method' => 'sometimes|required|string|in:cash,bank_acb,bank_mb,bank_minh_nguyen,bank_truong_hung,other',
-            'order_id' => 'nullable|integer',
+            'order_id' => 'nullable|integer|exists:erp_orders,id',
             'funding_owner' => 'nullable|string|in:company,truong_hung,minh_nguyen',
             'payer_recipient' => 'nullable|string',
             'description' => 'sometimes|required|string',

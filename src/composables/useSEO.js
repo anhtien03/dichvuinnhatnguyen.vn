@@ -57,8 +57,11 @@ export function setMetaTags({
 
   // Helper to set or create meta tag
   const setMeta = (attr, key, content) => {
-    if (!content) return
     let el = document.querySelector(`meta[${attr}="${key}"]`)
+    if (!content) {
+      el?.remove()
+      return
+    }
     if (!el) {
       el = document.createElement('meta')
       el.setAttribute(attr, key)
@@ -79,6 +82,7 @@ export function setMetaTags({
   setMeta('property', 'og:image', image)
   setMeta('property', 'og:url', canonicalUrl)
   setMeta('property', 'og:site_name', 'Xưởng In Ấn Nhật Nguyên')
+  setMeta('property', 'og:locale', 'vi_VN')
 
   // 4. Twitter Card
   setMeta('name', 'twitter:card', 'summary_large_image')
@@ -88,19 +92,25 @@ export function setMetaTags({
 
   // 5. Canonical Link (đã chuẩn hóa ở trên via setCanonicalLink)
 
-  // 6. Schema.org JSON-LD Structured Data (hỗ trợ cả 1 object hoặc mảng @graph)
+  // 6. Schema.org JSON-LD Structured Data (emit top-level scripts, hỗ trợ cả mảng & @graph)
+  document.querySelectorAll('script[data-schema="dynamic"]').forEach((el) => el.remove())
   if (schema) {
-    let script = document.querySelector('script[data-schema="dynamic"]')
-    if (!script) {
-      script = document.createElement('script')
+    const defaultContext = (!Array.isArray(schema) && schema['@context']) || 'https://schema.org'
+    const items = Array.isArray(schema)
+      ? schema
+      : Array.isArray(schema['@graph'])
+        ? schema['@graph']
+        : [schema]
+
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue
+      const payload = item['@context'] ? item : { '@context': defaultContext, ...item }
+      const script = document.createElement('script')
       script.setAttribute('type', 'application/ld+json')
       script.setAttribute('data-schema', 'dynamic')
+      script.textContent = JSON.stringify(payload)
       document.head.appendChild(script)
     }
-    const payload = Array.isArray(schema)
-      ? { '@context': 'https://schema.org', '@graph': schema }
-      : schema
-    script.textContent = JSON.stringify(payload)
   }
 }
 

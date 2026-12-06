@@ -34,8 +34,8 @@
             <span class="text-xs font-bold text-brand-gold uppercase tracking-wider block mb-1">
               {{ isRootCatalogView && !searchKeyword ? 'TỔNG HỢP DANH MỤC ẤN PHẨM TRỰC TIẾP TẠI XƯỞNG' : 'DANH MỤC ẤN PHẨM CHI TIẾT' }}
             </span>
-            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight flex items-center flex-wrap gap-3">
-              <span>{{ headerTitle }}</span>
+            <div class="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight flex items-center flex-wrap gap-3">
+              <h1>{{ headerTitle }}</h1>
               <span
                 v-if="!isRootCatalogView || searchKeyword"
                 class="text-xs font-bold px-3 py-1 rounded-full bg-brand-blue/10 text-brand-blue border border-brand-blue/20"
@@ -48,7 +48,7 @@
               >
                 {{ categoriesWithMeta.length }} ngành hàng in ấn
               </span>
-            </h1>
+            </div>
             <p class="text-xs sm:text-sm text-slate-600 mt-2 max-w-2xl leading-relaxed">
               {{ headerDescription }}
             </p>
@@ -658,7 +658,7 @@ import {
 import { products as fallbackProducts } from '../data/products'
 import { categories as fallbackCategories } from '../data/categories'
 import ProductCard from '../components/products/ProductCard.vue'
-import { api } from '../services/api'
+import { api, getCachedPublicSync } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
 import { trackPageView } from '../utils/analytics'
 import { useQuoteStore } from '../stores/quote'
@@ -672,13 +672,34 @@ function selectProductForQuote(productName) {
   quoteStore.setProductQuote({ id: null, name: productName }, {}, 0)
 }
 
-const products = ref([...fallbackProducts])
-const categories = ref([...fallbackCategories])
-const isLoading = ref(true)
+const initCachedCats = getCachedPublicSync('/categories')?.data || []
+const initCachedProds = (getCachedPublicSync('/products', { compact: 1 })?.data || [])
+  .filter(p => p.is_active !== false)
+  .map(p => ({
+    ...p,
+    basePrice: p.base_price,
+    categoryId: p.category?.slug || p.category_id,
+    categoryName: p.category?.name || 'Ấn phẩm in'
+  }))
+
+const products = ref(initCachedProds.length ? initCachedProds : [...fallbackProducts])
+const categories = ref(initCachedCats)
+const isLoading = ref(initCachedProds.length === 0)
+
+const LEGACY_CATEGORY_MAP = {
+  'bao-bi-tui-giay': 'hop-giay-tui-giay',
+  'lich-so-tay': 'lich-bao-li-xi-qua-tang',
+  'lich-qua-tang': 'lich-bao-li-xi-qua-tang'
+}
+
+function normalizeCategorySlug(slug) {
+  return LEGACY_CATEGORY_MAP[slug] || slug
+}
 
 // Read both params and query for seamless compatibility
 function getInitialCategory() {
-  return route.params.categorySlug || route.query.cat || 'all'
+  const raw = route.params.categorySlug || route.query.cat || 'all'
+  return normalizeCategorySlug(raw)
 }
 
 const activeCategory = ref(getInitialCategory())
@@ -718,7 +739,15 @@ function applyCategorySEO() {
       title: 'Danh Mục Sản Phẩm & Dịch Vụ In Ấn Trực Tiếp Tại Xưởng | Nhật Nguyên',
       description: 'Bảng tổng hợp các ngành danh mục in Offset và In Kỹ Thuật Số trực tiếp tại xưởng in Nhật Nguyên: Hộp giấy, Túi giấy, Decal, Namecard, Catalogue, Tờ rơi giá gốc.',
       keywords: 'danh muc in an, in hop giay, in tui giay, in decal, in catalogue, in to roi, in namecard, xuong in tphcm',
-      url: 'https://dichvuinnhatnguyen.vn/san-pham'
+      url: 'https://dichvuinnhatnguyen.vn/san-pham',
+      schema: {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://dichvuinnhatnguyen.vn/' },
+          { '@type': 'ListItem', position: 2, name: 'Sản phẩm', item: 'https://dichvuinnhatnguyen.vn/san-pham' }
+        ]
+      }
     })
     trackPageView({
       path: route.path,
@@ -732,17 +761,30 @@ function applyCategorySEO() {
 
   const cat = currentCategory.value
   if (cat) {
+    const categoryUrl = `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`
     setMetaTags({
       title: cat.meta_title || `${cat.name} - Giá Gốc Trực Tiếp Tại Xưởng TPHCM | Nhật Nguyên`,
       description: cat.meta_description || cat.description || `Xưởng in Nhật Nguyên chuyên sản xuất ${cat.name} chất lượng cao, công nghệ in hiện đại, giá xưởng trực tiếp không qua trung gian.`,
       keywords: cat.meta_keywords || `${cat.name}, xuong in nhat nguyen, in gia goc, bao gia ${cat.name}`,
-      url: cat.canonical_url || `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`,
+      url: categoryUrl,
       schema: {
         '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: cat.meta_title || cat.name,
-        description: cat.meta_description || cat.description,
-        url: `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`
+        '@graph': [
+          {
+            '@type': 'CollectionPage',
+            name: cat.meta_title || cat.name,
+            description: cat.meta_description || cat.description,
+            url: categoryUrl
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: 'https://dichvuinnhatnguyen.vn/' },
+              { '@type': 'ListItem', position: 2, name: 'Sản phẩm', item: 'https://dichvuinnhatnguyen.vn/san-pham' },
+              { '@type': 'ListItem', position: 3, name: cat.name, item: categoryUrl }
+            ]
+          }
+        ]
       }
     })
     trackPageView({
@@ -759,13 +801,24 @@ function applyCategorySEO() {
 watch(
   () => [route.params.categorySlug, route.query.cat, route.query.q],
   ([newParamsSlug, newQueryCat, newQueryQ]) => {
-    activeCategory.value = newParamsSlug || newQueryCat || 'all'
+    const rawCat = newParamsSlug || newQueryCat || 'all'
+    const normalized = normalizeCategorySlug(rawCat)
+    if ((newQueryCat && !newQueryQ) || (newParamsSlug && normalized !== newParamsSlug)) {
+      if (normalized === 'all') {
+        router.replace('/san-pham')
+      } else {
+        router.replace(`/danh-muc/${normalized}`)
+      }
+      return
+    }
+    activeCategory.value = normalized
     if (newQueryQ !== undefined) {
       searchKeyword.value = newQueryQ || ''
     }
     isCategoryDescExpanded.value = false
     applyCategorySEO()
-  }
+  },
+  { immediate: true }
 )
 
 const currentCategory = computed(() => {
@@ -915,10 +968,12 @@ async function loadData() {
   try {
     const [catRes, prodRes] = await Promise.all([
       api.getCategories().catch(() => null),
-      api.getProducts().catch(() => null)
+      api.getProducts({ compact: 1 }).catch(() => null)
     ])
     if (catRes?.data?.length) {
       categories.value = catRes.data
+    } else if (categories.value.length === 0) {
+      categories.value = [...fallbackCategories]
     }
     if (prodRes?.data && Array.isArray(prodRes.data)) {
       products.value = prodRes.data

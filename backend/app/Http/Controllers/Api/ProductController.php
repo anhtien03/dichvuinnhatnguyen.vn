@@ -6,11 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\SiteSetting;
 use App\Services\GoogleIndexingService;
+use App\Services\SecuritySanitizerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Auth;
 
 class ProductController extends Controller
 {
+    private function canReadHiddenProducts(): bool
+    {
+        $user = Auth::guard('sanctum')->user();
+        return $user !== null && $user->hasPermission('products.manage');
+    }
+
     public function index(Request $request)
     {
         $query = Product::with('category.parent')->orderBy('sort_order', 'asc')->orderBy('id', 'desc');
@@ -29,7 +37,7 @@ class ProductController extends Controller
             $query->where('is_popular', true);
         }
 
-        if (!$request->user() && !$request->boolean('all')) {
+        if (!$request->boolean('all') || !$this->canReadHiddenProducts()) {
             $query->where('is_active', true);
         }
 
@@ -58,12 +66,15 @@ class ProductController extends Controller
         ]);
     }
 
-    public function show($slugOrId)
+    public function show(Request $request, $slugOrId)
     {
-        $product = Product::with('category.parent')
-            ->where('slug', $slugOrId)
-            ->orWhere('id', $slugOrId)
-            ->firstOrFail();
+        $query = Product::with('category.parent')->where(function ($q) use ($slugOrId) {
+            $q->where('slug', $slugOrId)->orWhere('id', $slugOrId);
+        });
+        if (!$request->boolean('all') || !$this->canReadHiddenProducts()) {
+            $query->where('is_active', true);
+        }
+        $product = $query->firstOrFail();
 
         return response()->json([
             'success' => true,
@@ -104,6 +115,15 @@ class ProductController extends Controller
             if ($count > 0) {
                 $validated['slug'] .= '-' . ($count + 1);
             }
+        }
+
+        if (!$request->user()->hasPermission('pricing.manage')) {
+            $validated['base_price'] = 0;
+            $validated['specs'] = ['hide_pricing' => true, 'custom_specs' => $validated['specs']['custom_specs'] ?? []];
+        }
+
+        if (array_key_exists('description', $validated)) {
+            $validated['description'] = SecuritySanitizerService::sanitizeHtml($validated['description']);
         }
 
         $product = Product::create($validated);
@@ -148,6 +168,20 @@ class ProductController extends Controller
             'canonical_url' => 'nullable|string|max:500',
         ]);
 
+        if (!$request->user()->hasPermission('pricing.manage')) {
+            abort_if(array_key_exists('base_price', $validated), 403, 'Pricing permission required.');
+            if (array_key_exists('specs', $validated)) {
+                abort_unless(is_array($validated['specs']) && array_keys($validated['specs']) === ['custom_specs'], 403, 'Pricing permission required.');
+            }
+        }
+
+        if (isset($validated['specs'])) {
+            $request->validate(['specs.custom_specs' => 'sometimes|array', 'specs.custom_specs.*.name' => 'required|string|max:255', 'specs.custom_specs.*.value' => 'required|string|max:2000', 'specs.quantities.*.count' => 'required|integer|min:1', 'specs.quantities.*.pricePerUnit' => 'required|numeric|min:0']);
+            $validated['specs'] = array_replace($product->specs ?? [], $validated['specs']);
+        }
+        if (array_key_exists('description', $validated)) {
+            $validated['description'] = SecuritySanitizerService::sanitizeHtml($validated['description']);
+        }
         $product->update($validated);
 
         if (SiteSetting::get('google_indexing_auto_publish', true)) {
@@ -162,6 +196,32 @@ class ProductController extends Controller
             'message' => 'Cập nhật ấn phẩm thành công',
             'data' => $product->load('category'),
         ]);
+    }
+
+    public function updatePricing(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'base_price' => 'sometimes|required|numeric|min:0',
+            'specs' => 'sometimes|required|array:hide_pricing,quantities,sizes,materials,finishings,custom_specs',
+            'specs.hide_pricing' => 'sometimes|boolean',
+            'specs.quantities' => 'sometimes|array',
+            'specs.quantities.*.count' => 'required|integer|min:1',
+            'specs.quantities.*.pricePerUnit' => 'required|numeric|min:0',
+            'specs.sizes' => 'sometimes|array',
+            'specs.materials' => 'sometimes|array',
+            'specs.finishings' => 'sometimes|array',
+            'specs.custom_specs' => 'sometimes|array',
+        ]);
+        abort_if(array_key_exists('custom_specs', $validated['specs'] ?? []) && !$request->user()->hasPermission('products.manage'), 403, 'Product permission required.');
+        $product = Product::where('is_active', true)->findOrFail($id);
+        if (isset($validated['specs'])) {
+            $validated['specs'] = array_replace($product->specs ?? [], $validated['specs']);
+        }
+        if (array_key_exists('description', $validated)) {
+            $validated['description'] = SecuritySanitizerService::sanitizeHtml($validated['description']);
+        }
+        $product->update($validated);
+        return response()->json(['success' => true, 'data' => $product]);
     }
 
     public function destroy($id)

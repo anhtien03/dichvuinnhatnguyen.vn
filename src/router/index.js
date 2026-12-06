@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { getAdminToken, can } from '../services/api'
 import { usePageLoader } from '../composables/usePageLoader'
-import { setCanonicalLink } from '../composables/useSEO'
+import { setCanonicalLink, setMetaTags } from '../composables/useSEO'
 import { trackPageView, setAnalyticsAdminMode, isAdminPath } from '../utils/analytics'
 
 const { startNavLoading, finishNavLoading } = usePageLoader()
@@ -310,14 +310,17 @@ router.beforeEach((to, from, next) => {
     }
   }
 
-  // Update document title (chống lặp tên thương hiệu)
-  if (to.meta.title) {
-    document.title = (to.meta.exactTitle || /nhật nguyên/i.test(to.meta.title))
+  // Reset route metadata before asynchronous page-specific SEO is applied.
+  const resolvedTitle = to.meta.title
+    ? ((to.meta.exactTitle || /nhật nguyên/i.test(to.meta.title))
       ? to.meta.title
-      : `${to.meta.title} | In Ấn Nhật Nguyên`
-  } else {
-    document.title = 'In Ấn Nhật Nguyên - In Nhanh 24H, Giá Gốc Tận Xưởng TPHCM'
+      : `${to.meta.title} | In Ấn Nhật Nguyên`)
+    : 'In Ấn Nhật Nguyên - In Nhanh 24H, Giá Gốc Tận Xưởng TPHCM'
+
+  if (to.path !== from.path && !isAdminPath(to.path)) {
+    setMetaTags({ title: resolvedTitle, url: to.path })
   }
+  document.title = resolvedTitle
 
   // Tắt tuyệt đối GA4 ngay khi bước vào vùng Admin (kể cả trên cùng 1 tab)
   setAnalyticsAdminMode(isAdminPath(to.path))
@@ -331,6 +334,8 @@ router.beforeEach((to, from, next) => {
   }
   if (to.path.startsWith('/he-thong-admin')) {
     robotsMeta.content = 'noindex, nofollow, noarchive, nosnippet'
+  } else if (to.name === 'not-found') {
+    robotsMeta.content = 'noindex, follow'
   } else if (to.path === '/yeu-cau-bao-gia' && to.query.product !== undefined) {
     robotsMeta.content = 'noindex, follow'
   } else {
@@ -362,7 +367,7 @@ router.beforeEach((to, from, next) => {
   next()
 })
 
-  router.afterEach((to) => {
+  router.afterEach((to, from) => {
     finishNavLoading()
     if (!to.path.startsWith('/he-thong-admin')) {
       setCanonicalLink(to.path)

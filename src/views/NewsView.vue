@@ -14,9 +14,17 @@
       </div>
 
       <!-- Articles Grid -->
-      <div v-if="isLoading" class="py-20 text-center space-y-3">
-        <Loader2 class="w-8 h-8 animate-spin mx-auto text-brand-gold" />
-        <p class="text-xs text-slate-400">Đang tải danh sách bài viết...</p>
+      <div v-if="isLoading" class="grid grid-cols-1 md:grid-cols-3 gap-8" role="status" aria-label="Đang tải danh sách bài viết">
+        <div v-for="n in 3" :key="n" class="bg-white rounded-3xl overflow-hidden border border-slate-200/90 motion-safe:animate-pulse" aria-hidden="true">
+          <div class="aspect-[16/10] bg-slate-200/70"></div>
+          <div class="p-6 space-y-3">
+            <div class="h-3 w-20 bg-slate-200 rounded"></div>
+            <div class="h-5 w-4/5 bg-slate-200 rounded"></div>
+            <div class="h-3 w-full bg-slate-100 rounded"></div>
+            <div class="h-3 w-2/3 bg-slate-100 rounded"></div>
+            <div class="h-8 border-t border-slate-100"></div>
+          </div>
+        </div>
       </div>
 
       <!-- Empty State -->
@@ -33,7 +41,7 @@
 
       <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-8">
         <article
-          v-for="post in posts"
+          v-for="(post, index) in posts"
           :key="post.id"
           class="bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-xl transition-all flex flex-col group"
         >
@@ -41,6 +49,8 @@
             <img
               :src="post.thumbnail || post.image || '/logo.png'"
               :alt="post.title"
+              :loading="index < 3 ? 'eager' : 'lazy'"
+              decoding="async"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-brand-blue text-white text-[10px] font-bold">
@@ -80,7 +90,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Loader2, BookOpen } from 'lucide-vue-next'
+import { BookOpen } from 'lucide-vue-next'
 import { api } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
 
