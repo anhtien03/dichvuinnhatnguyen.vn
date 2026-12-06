@@ -3,7 +3,7 @@ import HomeView from '../views/HomeView.vue'
 import { getAdminToken, can } from '../services/api'
 import { usePageLoader } from '../composables/usePageLoader'
 import { setCanonicalLink } from '../composables/useSEO'
-import { trackPageView } from '../utils/analytics'
+import { trackPageView, setAnalyticsAdminMode, isAdminPath } from '../utils/analytics'
 
 const { startNavLoading, finishNavLoading } = usePageLoader()
 
@@ -318,6 +318,9 @@ router.beforeEach((to, from, next) => {
   } else {
     document.title = 'In Ấn Nhật Nguyên - In Nhanh 24H, Giá Gốc Tận Xưởng TPHCM'
   }
+
+  // Tắt tuyệt đối GA4 ngay khi bước vào vùng Admin (kể cả trên cùng 1 tab)
+  setAnalyticsAdminMode(isAdminPath(to.path))
 
   // Security: Prevent search engines and crawlers from indexing admin pages
   let robotsMeta = document.querySelector('meta[name="robots"]')

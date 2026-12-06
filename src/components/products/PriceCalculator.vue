@@ -301,7 +301,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Sliders,
@@ -354,13 +354,19 @@ const customSpecsList = computed(() => {
   return []
 })
 
+let suppressCalcTrack = true
+
 watch(() => props.product, (newVal) => {
+  suppressCalcTrack = true
   if (newVal?.specs) {
     selectedSize.value = newVal.specs.sizes?.[0] || {}
     selectedMaterial.value = newVal.specs.materials?.[0] || {}
     selectedFinishing.value = newVal.specs.finishings?.[0] || {}
     selectedQuantity.value = newVal.specs.quantities?.[1] || newVal.specs.quantities?.[0] || { count: 1, pricePerUnit: newVal.basePrice || newVal.base_price || 0 }
   }
+  nextTick(() => {
+    suppressCalcTrack = false
+  })
 }, { immediate: true, deep: true })
 
 const calculationResult = computed(() => {
@@ -373,13 +379,9 @@ const calculationResult = computed(() => {
   })
 })
 
-// Theo dõi sự kiện calculate_price khi khách chủ động đổi quy cách / số lượng
-let calcTrackInitialized = false
+// Theo dõi sự kiện calculate_price CHỈ khi chính khách chủ động đổi quy cách / số lượng
 watch([selectedSize, selectedMaterial, selectedFinishing, selectedQuantity], () => {
-  if (!calcTrackInitialized) {
-    calcTrackInitialized = true
-    return
-  }
+  if (suppressCalcTrack) return
   if (!props.product?.slug || isContactOnly.value) return
   trackEvent('calculate_price', {
     entitySlug: props.product.slug,

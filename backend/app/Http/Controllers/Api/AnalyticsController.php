@@ -37,11 +37,38 @@ class AnalyticsController extends Controller
             || str_starts_with($p, '/he-thong-nn');
     }
 
+    private function resolveClientIp(Request $request): string
+    {
+        $cfIp = trim((string) $request->header('CF-Connecting-IP', ''));
+        if ($cfIp !== '' && filter_var($cfIp, FILTER_VALIDATE_IP)) {
+            return $cfIp;
+        }
+
+        $xff = trim((string) $request->header('X-Forwarded-For', ''));
+        if ($xff !== '') {
+            $first = trim(explode(',', $xff)[0]);
+            if ($first !== '' && filter_var($first, FILTER_VALIDATE_IP)) {
+                return $first;
+            }
+        }
+
+        $realIp = trim((string) $request->header('X-Real-IP', ''));
+        if ($realIp !== '' && filter_var($realIp, FILTER_VALIDATE_IP)) {
+            return $realIp;
+        }
+
+        return (string) $request->ip();
+    }
+
     private function makeVisitorHash(Request $request): string
     {
-        $ip = (string) $request->ip();
+        $ip = $this->resolveClientIp($request);
         $ua = substr((string) $request->userAgent(), 0, 120);
-        return hash('sha256', $ip . '|' . $ua . '|' . config('app.key'));
+        // Nếu phía sau proxy nội bộ không chuyển header IP (trả loopback), phân tách thêm bằng session_id
+        $suffix = in_array($ip, ['127.0.0.1', '::1', ''], true)
+            ? '|' . substr((string) $request->input('session_id', ''), 0, 64)
+            : '';
+        return hash('sha256', $ip . '|' . $ua . $suffix . '|' . config('app.key'));
     }
 
     /**
