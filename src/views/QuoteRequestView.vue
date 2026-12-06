@@ -365,7 +365,7 @@ async function handleSubmit() {
     isSubmitted.value = true
     trackEvent('submit_quote', {
       path: '/yeu-cau-bao-gia',
-      entityTitle: form.productName || 'Yêu cầu báo giá in ấn',
+      entityTitle: form.value.productName || 'Yêu cầu báo giá in ấn',
       meta: { quote_code: submittedQuoteId.value }
     })
     quoteStore.resetQuote()

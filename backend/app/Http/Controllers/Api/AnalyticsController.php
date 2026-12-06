@@ -202,7 +202,7 @@ class AnalyticsController extends Controller
             return response()->json(['data' => $empty, 'migrated' => false]);
         }
 
-        $since = Carbon::now()->subDays($days)->startOfDay();
+        $since = Carbon::now()->subDays($days - 1)->startOfDay();
         $todayStart = Carbon::now()->startOfDay();
 
         $totalViews = (int) DB::table('analytics_views')->where('created_at', '>=', $since)->count();
