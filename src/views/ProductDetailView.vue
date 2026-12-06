@@ -68,7 +68,7 @@
           {{ product.categoryName }}
         </router-link>
         <span class="text-slate-300">/</span>
-        <h1 class="text-slate-800 font-bold truncate">{{ product.name }}</h1>
+        <span class="text-slate-800 font-bold truncate">{{ product.name }}</span>
       </nav>
 
       <!-- Main SEO Product H1 -->
