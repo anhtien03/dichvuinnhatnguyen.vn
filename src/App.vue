@@ -84,6 +84,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { PhoneCall } from 'lucide-vue-next'
 import { api } from './services/api'
+import { initGA4, isAdminPath, trackEvent, trackPageView } from './utils/analytics'
 import TopBar from './components/layout/TopBar.vue'
 import HeaderNav from './components/layout/HeaderNav.vue'
 import FooterSection from './components/layout/FooterSection.vue'
@@ -107,8 +108,29 @@ function formatDisplayPhone(raw) {
 }
 
 function handleGlobalPhoneClick(e) {
+  // 1. Track Zalo click globally (chỉ trên trang khách hàng)
+  const zaloLink = e.target.closest('a[href*="zalo.me"]')
+  if (zaloLink && !isAdminPath()) {
+    trackEvent('click_zalo', {
+      path: route.path,
+      meta: { href: zaloLink.getAttribute('href') || '' }
+    })
+    return
+  }
+
   const link = e.target.closest('a[href^="tel:"]')
   if (!link) return
+
+  const rawHref = link.getAttribute('href') || ''
+  const rawNum = rawHref.replace(/^tel:/i, '').trim()
+
+  // 2. Track Hotline click (cả Mobile lẫn Desktop, chỉ trang khách)
+  if (!isAdminPath()) {
+    trackEvent('click_hotline', {
+      path: route.path,
+      meta: { phone: rawNum }
+    })
+  }
 
   // Check if device is a mobile phone (Android, iPhone, iPad)
   const isMobile = /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
@@ -120,8 +142,6 @@ function handleGlobalPhoneClick(e) {
   // On Desktop/Laptop: Prevent browser error "Failed to launch 'tel:...' because the scheme does not have a registered handler"
   e.preventDefault()
 
-  const rawHref = link.getAttribute('href') || ''
-  const rawNum = rawHref.replace(/^tel:/i, '').trim()
   const displayNum = formatDisplayPhone(rawNum)
 
   // Copy to clipboard
@@ -151,23 +171,17 @@ onMounted(async () => {
       meta.setAttribute('content', res.data.google_site_verification)
     }
 
-    if (res.data?.google_analytics_id) {
-      // Dynamic Google Analytics 4 loader
-      const gaId = res.data.google_analytics_id
-      if (!document.querySelector(`script[src*="${gaId}"]`)) {
-        const gaScript = document.createElement('script')
-        gaScript.async = true
-        gaScript.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`
-        document.head.appendChild(gaScript)
-
-        const gaInline = document.createElement('script')
-        gaInline.textContent = `
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', '${gaId}');
-        `
-        document.head.appendChild(gaInline)
+    // Tuyệt đối KHÔNG nạp Google Analytics trên trang quản trị (/he-thong-admin/*)
+    if (res.data?.google_analytics_id && !isAdminPath()) {
+      initGA4(res.data.google_analytics_id)
+      // Bắn page_view đầu tiên cho các trang tĩnh (trang động sản phẩm/bài viết sẽ tự bắn sau khi tải xong title)
+      if (!route.meta?.deferAnalytics && route.name !== 'not-found') {
+        trackPageView({
+          path: route.path,
+          title: document.title,
+          pageType: route.meta?.pageType || 'other',
+          entityTitle: route.meta?.title || document.title
+        })
       }
     }
   } catch (err) {

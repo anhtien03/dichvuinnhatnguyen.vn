@@ -349,6 +349,9 @@ const SESSION_PREFIX = 'inn_pub_v1:'
       // AI SEO Optimization
       optimizeAdminSeo: (data) => apiRequest('/admin/seo/optimize', { method: 'POST', body: data }),
 
+      // Real-View & Conversion Analytics
+      getAdminAnalyticsSummary: (days = 30) => apiRequest(`/admin/analytics/summary?days=${days}`),
+
       // Users & Staff
       getAdminUsers: (params = {}) => {
         const query = new URLSearchParams(params).toString()

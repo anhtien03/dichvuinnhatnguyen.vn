@@ -837,6 +837,11 @@
     </div>
 
     <!-- =================================================================== -->
+    <!-- REAL TRAFFIC & CONVERSION ANALYTICS (CHỐNG F5 / LỌC BOT / BỎ ADMIN) -->
+    <!-- =================================================================== -->
+    <AdminRealTrafficPanel :is-dark-mode="isDarkMode" />
+
+    <!-- =================================================================== -->
     <!-- TABLE A: YÊU CẦU BÁO GIÁ GẦN ĐÂY (CHO SALES / ADMIN)                -->
     <!-- =================================================================== -->
     <div
@@ -1063,6 +1068,7 @@
 </template>
 
 <script setup>
+import AdminRealTrafficPanel from '../../components/admin/AdminRealTrafficPanel.vue'
 import { ref, computed, onMounted } from 'vue'
 import {
   ClipboardList,

@@ -660,6 +660,7 @@ import { categories as fallbackCategories } from '../data/categories'
 import ProductCard from '../components/products/ProductCard.vue'
 import { api } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
+import { trackPageView } from '../utils/analytics'
 import { useQuoteStore } from '../stores/quote'
 
 const route = useRoute()
@@ -719,6 +720,13 @@ function applyCategorySEO() {
       keywords: 'danh muc in an, in hop giay, in tui giay, in decal, in catalogue, in to roi, in namecard, xuong in tphcm',
       url: 'https://dichvuinnhatnguyen.vn/san-pham'
     })
+    trackPageView({
+      path: route.path,
+      title: document.title,
+      pageType: 'category',
+      entitySlug: 'all',
+      entityTitle: 'Tất cả sản phẩm & Dịch vụ in ấn'
+    })
     return
   }
 
@@ -736,6 +744,13 @@ function applyCategorySEO() {
         description: cat.meta_description || cat.description,
         url: `https://dichvuinnhatnguyen.vn/danh-muc/${cat.slug}`
       }
+    })
+    trackPageView({
+      path: route.path,
+      title: document.title,
+      pageType: 'category',
+      entitySlug: cat.slug,
+      entityTitle: cat.name
     })
   }
 }

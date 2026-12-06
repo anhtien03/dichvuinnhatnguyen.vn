@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BannerController;
 use App\Http\Controllers\Api\CategoryController;
@@ -43,6 +44,10 @@ Route::prefix('v1')->group(function () {
     Route::get('/settings', [SettingController::class, 'index']);
     Route::get('/sitemap.xml', [SitemapController::class, 'index']);
 
+    // Public Real-View & Conversion Event Tracking (bot-filtered, 30m anti-F5 dedup)
+    Route::post('/analytics/view', [AnalyticsController::class, 'recordView'])->middleware('throttle:60,1');
+    Route::post('/analytics/event', [AnalyticsController::class, 'recordEvent'])->middleware('throttle:60,1');
+
     // 3. Admin Protected Routes (Bearer Token via Sanctum & Granular RBAC Permissions)
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -50,6 +55,7 @@ Route::prefix('v1')->group(function () {
 
         // Dashboard statistics (Accessible to any active staff, views adapt to permissions)
         Route::get('/admin/dashboard-stats', [DashboardController::class, 'stats']);
+        Route::get('/admin/analytics/summary', [AnalyticsController::class, 'summary']);
 
         // Quote Requests Management
         Route::get('/admin/quotes', [QuoteRequestController::class, 'index'])->middleware('permission:quotes.view');

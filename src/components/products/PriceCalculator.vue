@@ -320,6 +320,7 @@ import {
 import { mockApi } from '../../services/mockApi'
 import { siteSettings } from '../../data/siteSettings'
 import { useQuoteStore } from '../../stores/quote'
+import { trackEvent } from '../../utils/analytics'
 import FileUploadBox from './FileUploadBox.vue'
 
 const props = defineProps({
@@ -372,6 +373,24 @@ const calculationResult = computed(() => {
   })
 })
 
+// Theo dõi sự kiện calculate_price khi khách chủ động đổi quy cách / số lượng
+let calcTrackInitialized = false
+watch([selectedSize, selectedMaterial, selectedFinishing, selectedQuantity], () => {
+  if (!calcTrackInitialized) {
+    calcTrackInitialized = true
+    return
+  }
+  if (!props.product?.slug || isContactOnly.value) return
+  trackEvent('calculate_price', {
+    entitySlug: props.product.slug,
+    entityTitle: props.product.name,
+    meta: {
+      quantity: selectedQuantity.value?.count || 1,
+      estimated_total: calculationResult.value?.total || 0
+    }
+  })
+})
+
 function formatCurrency(val) {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val)
 }
@@ -404,6 +423,16 @@ function proceedToQuote() {
     finishing: selectedFinishing.value?.label || '',
     quantity: `${selectedQuantity.value?.count || 1} ${props.product.unit || 'cái'}`
   }
+
+  trackEvent('calculate_price', {
+    entitySlug: props.product.slug,
+    entityTitle: props.product.name,
+    meta: {
+      action: 'proceed_to_quote',
+      quantity: selectedQuantity.value?.count || 1,
+      estimated_total: calculationResult.value?.total || 0
+    }
+  })
 
   quoteStore.setProductQuote(props.product, specs, calculationResult.value.total)
   quoteStore.currentQuote.files = uploadedFiles.value

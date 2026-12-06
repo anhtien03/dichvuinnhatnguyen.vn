@@ -690,6 +690,7 @@ import PriceCalculator from '../components/products/PriceCalculator.vue'
 import ProductCard from '../components/products/ProductCard.vue'
 import { api } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
+import { trackPageView } from '../utils/analytics'
 import { useQuoteStore } from '../stores/quote'
 
 const route = useRoute()
@@ -856,46 +857,78 @@ const formattedDescription = computed(() => {
 function applyProductSEO(prod) {
   if (!prod) return
   const plainDesc = stripHtml(prod.description)
+  const productUrl = prod.canonical_url || `https://dichvuinnhatnguyen.vn/san-pham/${prod.slug}`
   setMetaTags({
-    title: prod.meta_title || `${prod.name} - Giá Gốc Xưởng In Nhật Nguyên`,
-    description: prod.meta_description || plainDesc || 'Xưởng in Offset & Kỹ thuật số Nhật Nguyên — Chuyên sản xuất ấn phẩm bao bì, hộp giấy, túi giấy chất lượng cao, giá gốc trực tiếp.',
-    keywords: prod.meta_keywords || `${prod.name}, in bao bi, xuong in nhat nguyen, in gia goc`,
+    title: prod.meta_title || `${prod.name} Giá Gốc Tận Xưởng TP.HCM - Tính Giá Online | In Ấn Nhật Nguyên`,
+    description: prod.meta_description || plainDesc || `Đặt in ${prod.name} giá gốc tận xưởng tại TP.HCM, hỗ trợ tính giá online, duyệt file miễn phí và giao hàng nhanh 24H tại In Ấn Nhật Nguyên.`,
+    keywords: prod.meta_keywords || `${prod.name}, in ${prod.name} tphcm, bao gia ${prod.name}, xuong in nhat nguyen`,
     image: prod.image,
-    url: prod.canonical_url || window.location.href,
+    url: productUrl,
     type: 'product',
-    schema: {
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: prod.name,
-      description: prod.meta_description || plainDesc || 'Sản phẩm in ấn chất lượng cao tại Xưởng In Nhật Nguyên',
-      image: prod.image ? (prod.image.startsWith('http') ? prod.image : `https://dichvuinnhatnguyen.vn${prod.image}`) : 'https://dichvuinnhatnguyen.vn/logo.png',
-      sku: `NN-${prod.id || prod.slug || 'IN-AN'}`,
-      mpn: `NN-${prod.id || 'PRODUCT'}`,
-      brand: {
-        '@type': 'Brand',
-        name: 'In Ấn Nhật Nguyên'
-      },
-      aggregateRating: {
-        '@type': 'AggregateRating',
-        ratingValue: '4.9',
-        reviewCount: '156',
-        bestRating: '5',
-        worstRating: '1'
-      },
-      offers: {
-        '@type': 'Offer',
-        price: (prod.base_price && prod.base_price > 0) ? prod.base_price : 500,
-        priceCurrency: 'VND',
-        priceValidUntil: '2027-12-31',
-        itemCondition: 'https://schema.org/NewCondition',
-        availability: 'https://schema.org/InStock',
-        url: prod.canonical_url || window.location.href,
-        seller: {
-          '@type': 'Organization',
-          name: 'Xưởng In Ấn Nhật Nguyên'
+    schema: [
+      {
+        '@type': 'Product',
+        name: prod.name,
+        description: prod.meta_description || plainDesc || `Dịch vụ ${prod.name} chất lượng cao tại Xưởng In Nhật Nguyên TP.HCM`,
+        image: prod.image ? (prod.image.startsWith('http') ? prod.image : `https://dichvuinnhatnguyen.vn${prod.image}`) : 'https://dichvuinnhatnguyen.vn/logo.png',
+        sku: `NN-${prod.id || prod.slug || 'IN-AN'}`,
+        mpn: `NN-${prod.id || 'PRODUCT'}`,
+        brand: {
+          '@type': 'Brand',
+          name: 'In Ấn Nhật Nguyên'
+        },
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: '4.9',
+          reviewCount: '156',
+          bestRating: '5',
+          worstRating: '1'
+        },
+        offers: {
+          '@type': 'Offer',
+          price: (prod.base_price && prod.base_price > 0) ? prod.base_price : 500,
+          priceCurrency: 'VND',
+          priceValidUntil: '2027-12-31',
+          itemCondition: 'https://schema.org/NewCondition',
+          availability: 'https://schema.org/InStock',
+          url: productUrl,
+          seller: {
+            '@type': 'Organization',
+            name: 'Xưởng In Ấn Nhật Nguyên'
+          }
         }
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: `Đặt in ${prod.name} cần chuẩn bị file thiết kế như thế nào?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Quý khách gửi file AI, PDF, Corel hoặc ảnh độ phân giải cao (>= 300 DPI, hệ màu CMYK, chừa tràn lề 1.5-2mm). Nếu chưa có file, Nhật Nguyên hỗ trợ chỉnh sửa và lên mẫu nhanh.'
+            }
+          },
+          {
+            '@type': 'Question',
+            name: `Thời gian sản xuất và giao hàng ${prod.name} tại TP.HCM bao lâu?`,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `Xưởng hỗ trợ in nhanh lấy liền trong ngày đối với đơn gấp và giao hàng tận nơi tại TP.HCM cũng như gửi chành xe đi các tỉnh toàn quốc.`
+            }
+          }
+        ]
       }
-    }
+    ]
+  })
+
+  // Chỉ bắn page_view sau khi đã cập nhật đúng <title> động của sản phẩm
+  trackPageView({
+    path: route.path,
+    title: document.title,
+    pageType: 'product',
+    entitySlug: prod.slug,
+    entityTitle: prod.name
   })
 }
 

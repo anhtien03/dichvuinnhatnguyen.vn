@@ -253,6 +253,7 @@ import { siteSettings } from '../data/siteSettings'
 import { api } from '../services/api'
 import { useQuoteStore } from '../stores/quote'
 import { setMetaTags } from '../composables/useSEO'
+import { trackEvent } from '../utils/analytics'
 import FileUploadBox from '../components/products/FileUploadBox.vue'
 
 const route = useRoute()
@@ -362,6 +363,11 @@ async function handleSubmit() {
     const res = await api.submitQuote(formData)
     submittedQuoteId.value = res.data?.code || 'NN-DAT-HANG'
     isSubmitted.value = true
+    trackEvent('submit_quote', {
+      path: '/yeu-cau-bao-gia',
+      entityTitle: form.productName || 'Yêu cầu báo giá in ấn',
+      meta: { quote_code: submittedQuoteId.value }
+    })
     quoteStore.resetQuote()
   } catch (err) {
     alert('Có lỗi xảy ra: ' + (err.message || 'Vui lòng thử lại sau.'))

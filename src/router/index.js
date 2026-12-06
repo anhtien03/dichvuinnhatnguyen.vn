@@ -3,6 +3,7 @@ import HomeView from '../views/HomeView.vue'
 import { getAdminToken, can } from '../services/api'
 import { usePageLoader } from '../composables/usePageLoader'
 import { setCanonicalLink } from '../composables/useSEO'
+import { trackPageView } from '../utils/analytics'
 
 const { startNavLoading, finishNavLoading } = usePageLoader()
 
@@ -13,55 +14,75 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
-      meta: { title: 'Trang chủ - In Ấn Nhật Nguyên' }
+      meta: {
+        title: 'In Ấn Nhật Nguyên - In Nhanh 24H, Giá Gốc Tận Xưởng TPHCM',
+        exactTitle: true,
+        pageType: 'home'
+      }
     },
     {
       path: '/san-pham',
       name: 'products',
       component: () => import('../views/ProductsView.vue'),
-      meta: { title: 'Tất cả sản phẩm & Dịch vụ in' }
+      meta: {
+        title: 'Danh Mục Sản Phẩm & Dịch Vụ In Ấn Giá Gốc Tại Xưởng',
+        pageType: 'category',
+        deferAnalytics: true
+      }
     },
     {
       path: '/danh-muc/:categorySlug',
       name: 'category-products',
       component: () => import('../views/ProductsView.vue'),
-      meta: { title: 'Danh mục ấn phẩm in' }
+      meta: {
+        title: 'Danh mục ấn phẩm in',
+        pageType: 'category',
+        deferAnalytics: true
+      }
     },
     {
       path: '/san-pham/:slug',
       name: 'product-detail',
       component: () => import('../views/ProductDetailView.vue'),
-      meta: { title: 'Chi tiết ấn phẩm & Tính giá' }
+      meta: {
+        title: 'Chi tiết ấn phẩm in',
+        pageType: 'product',
+        deferAnalytics: true
+      }
     },
     {
       path: '/yeu-cau-bao-gia',
       name: 'quote-request',
       component: () => import('../views/QuoteRequestView.vue'),
-      meta: { title: 'Gửi yêu cầu báo giá nhanh' }
+      meta: { title: 'Gửi Yêu Cầu Báo Giá In Nhanh', pageType: 'quote' }
     },
     {
       path: '/gioi-thieu',
       name: 'about',
       component: () => import('../views/AboutView.vue'),
-      meta: { title: 'Giới thiệu xưởng in Nhật Nguyên - Nhanh, Đẹp, Giá Tốt' }
+      meta: { title: 'Giới Thiệu Xưởng In Nhật Nguyên - Nhanh, Đẹp, Giá Tốt', exactTitle: true, pageType: 'about' }
     },
     {
       path: '/tin-tuc',
       name: 'news',
       component: () => import('../views/NewsView.vue'),
-      meta: { title: 'Cẩm nang & Kiến thức ngành in' }
+      meta: { title: 'Cẩm Nang & Kiến Thức Ngành In', pageType: 'news' }
     },
     {
       path: '/tin-tuc/:slug',
       name: 'post-detail',
       component: () => import('../views/PostDetailView.vue'),
-      meta: { title: 'Bài viết cẩm nang in ấn' }
+      meta: {
+        title: 'Bài viết cẩm nang in ấn',
+        pageType: 'post',
+        deferAnalytics: true
+      }
     },
     {
       path: '/lien-he',
       name: 'contact',
       component: () => import('../views/ContactView.vue'),
-      meta: { title: 'Liên hệ xưởng in Nhật Nguyên' }
+      meta: { title: 'Liên Hệ Xưởng In Nhật Nguyên TPHCM', exactTitle: true, pageType: 'contact' }
     },
 
     // Admin Routes
@@ -289,8 +310,14 @@ router.beforeEach((to, from, next) => {
     }
   }
 
-  // Update document title
-  document.title = to.meta.title ? `${to.meta.title} | In Ấn Nhật Nguyên` : 'In Ấn Nhật Nguyên'
+  // Update document title (chống lặp tên thương hiệu)
+  if (to.meta.title) {
+    document.title = (to.meta.exactTitle || /nhật nguyên/i.test(to.meta.title))
+      ? to.meta.title
+      : `${to.meta.title} | In Ấn Nhật Nguyên`
+  } else {
+    document.title = 'In Ấn Nhật Nguyên - In Nhanh 24H, Giá Gốc Tận Xưởng TPHCM'
+  }
 
   // Security: Prevent search engines and crawlers from indexing admin pages
   let robotsMeta = document.querySelector('meta[name="robots"]')
@@ -336,6 +363,14 @@ router.beforeEach((to, from, next) => {
     finishNavLoading()
     if (!to.path.startsWith('/he-thong-admin')) {
       setCanonicalLink(to.path)
+      if (!to.meta?.deferAnalytics && to.name !== 'not-found') {
+        trackPageView({
+          path: to.path,
+          title: document.title,
+          pageType: to.meta?.pageType || 'other',
+          entityTitle: to.meta?.title || document.title
+        })
+      }
     }
   })
 

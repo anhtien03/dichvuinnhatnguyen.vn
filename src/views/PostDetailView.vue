@@ -613,6 +613,7 @@ import {
 } from 'lucide-vue-next'
 import { api } from '../services/api'
 import { setMetaTags } from '../composables/useSEO'
+import { trackPageView } from '../utils/analytics'
 
 const route = useRoute()
 const post = ref(null)
@@ -930,6 +931,14 @@ async function fetchPost() {
             name: 'Xưởng In Ấn Nhật Nguyên'
           }
         }
+      })
+
+      trackPageView({
+        path: route.path,
+        title: document.title,
+        pageType: 'post',
+        entitySlug: post.value.slug,
+        entityTitle: post.value.title
       })
     }
   } catch (err) {

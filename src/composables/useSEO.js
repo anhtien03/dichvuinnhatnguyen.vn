@@ -49,8 +49,11 @@ export function setMetaTags({
   schema = null
 } = {}) {
   const canonicalUrl = setCanonicalLink(url)
-  // 1. Update Title
-  document.title = title.includes('Nhật Nguyên') ? title : `${title} | In Ấn Nhật Nguyên`
+  // 1. Update Title (tránh lặp tên thương hiệu)
+  const cleanTitle = String(title || '').trim()
+  document.title = /nhật nguyên/i.test(cleanTitle)
+    ? cleanTitle
+    : `${cleanTitle} | In Ấn Nhật Nguyên`
 
   // Helper to set or create meta tag
   const setMeta = (attr, key, content) => {
@@ -85,7 +88,7 @@ export function setMetaTags({
 
   // 5. Canonical Link (đã chuẩn hóa ở trên via setCanonicalLink)
 
-  // 6. Schema.org JSON-LD Structured Data
+  // 6. Schema.org JSON-LD Structured Data (hỗ trợ cả 1 object hoặc mảng @graph)
   if (schema) {
     let script = document.querySelector('script[data-schema="dynamic"]')
     if (!script) {
@@ -94,7 +97,10 @@ export function setMetaTags({
       script.setAttribute('data-schema', 'dynamic')
       document.head.appendChild(script)
     }
-    script.textContent = JSON.stringify(schema)
+    const payload = Array.isArray(schema)
+      ? { '@context': 'https://schema.org', '@graph': schema }
+      : schema
+    script.textContent = JSON.stringify(payload)
   }
 }
 
