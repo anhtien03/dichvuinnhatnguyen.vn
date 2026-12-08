@@ -1276,6 +1276,7 @@ async function submitOrder() {
       shipping_fee_shop: orderForm.shipping_fee_shop || 0,
       surcharge: orderForm.surcharge || 0,
       items: orderForm.items.map(it => ({
+        id: it.id || null,
         product_name: it.product_name,
         quantity: it.quantity,
         unit: it.unit || 'Cái',
@@ -1364,6 +1365,7 @@ async function loadOrderData(id) {
 
       if (order.items && order.items.length > 0) {
         orderForm.items = order.items.map(it => ({
+          id: it.id,
           product_name: it.product_name,
           quantity: it.quantity,
           unit: it.unit || 'Cái',

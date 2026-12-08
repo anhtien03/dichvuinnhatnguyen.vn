@@ -1545,6 +1545,7 @@ function editOrder(order) {
   orderForm.surcharge = order.surcharge || 0
   orderForm.paid_amount = order.paid_amount || 0
   orderForm.items = (order.items || []).map(i => ({
+    id: i.id,
     product_name: i.product_name,
     quantity: i.quantity,
     unit: i.unit,
@@ -1598,6 +1599,7 @@ async function submitOrderForm() {
           cPrice = Number(it.cost_total) / qty
         }
         return {
+          id: it.id || null,
           product_name: it.product_name,
           quantity: qty,
           unit: it.unit || 'Cái',

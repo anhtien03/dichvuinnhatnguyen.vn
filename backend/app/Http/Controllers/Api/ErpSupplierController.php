@@ -82,7 +82,7 @@ class ErpSupplierController extends Controller
                 $q->orderBy('paid_at', 'desc')->take(50);
             },
             'orderItems' => function ($q) {
-                $q->with('order')->orderBy('id', 'desc')->take(100);
+                $q->with('order')->orderBy('id', 'desc')->take(500);
             }
         ])
         ->withSum('orderItems as total_base_cost', 'cost_total')
@@ -113,7 +113,14 @@ class ErpSupplierController extends Controller
             ->whereNull('order_item_id')
             ->sum('amount');
 
-        $itemsAsc = $supplier->orderItems->sortBy('id')->values();
+        // Phân bổ FIFO theo NGÀY ĐƠN HÀNG (order.created_at) tăng dần thay vì item.id,
+        // giúp đơn cũ dù có chỉnh sửa cũng luôn giữ đúng thứ tự thời gian và trạng thái Đã trả!
+        $itemsAsc = $supplier->orderItems->sort(function ($a, $b) {
+            $dateA = $a->order && $a->order->created_at ? $a->order->created_at->format('Y-m-d H:i:s') : '9999-12-31 23:59:59';
+            $dateB = $b->order && $b->order->created_at ? $b->order->created_at->format('Y-m-d H:i:s') : '9999-12-31 23:59:59';
+            $cmp = strcmp($dateA, $dateB);
+            return $cmp !== 0 ? $cmp : ($a->id <=> $b->id);
+        })->values();
         $itemPaidMap = [];
         foreach ($itemsAsc as $item) {
             $itemCost = (float) $item->cost_total + (float) ($item->vat_input_amount ?? ($item->cost_total * ($item->vat_input_rate ?? 0) / 100));

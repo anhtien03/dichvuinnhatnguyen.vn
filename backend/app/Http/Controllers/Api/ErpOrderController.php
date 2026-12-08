@@ -358,6 +358,7 @@ class ErpOrderController extends Controller
             'shipping_fee_shop' => 'nullable|numeric|min:0',
             'surcharge' => 'nullable|numeric|min:0',
             'items' => 'sometimes|required|array|min:1',
+            'items.*.id' => 'nullable|integer',
             'items.*.product_name' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
@@ -378,11 +379,18 @@ class ErpOrderController extends Controller
                 abort_unless($request->user()->hasPermission('orders.stage'), 403);
             }
             if (isset($validated['items'])) {
-                abort_if(DB::table('erp_supplier_payments')->whereIn('order_item_id', $order->items()->select('id'))->exists(), 409, 'Đơn đã phát sinh thanh toán nhà cung cấp; không thể thay thế dòng sản phẩm.');
-                // Remove existing items and recreate
-                $order->items()->delete();
+                $existingItems = $order->items()->get()->keyBy('id');
+                $paidByItem = $existingItems->isNotEmpty()
+                    ? DB::table('erp_supplier_payments')
+                        ->whereIn('order_item_id', $existingItems->keys())
+                        ->select('order_item_id', DB::raw('SUM(amount) as total'))
+                        ->groupBy('order_item_id')
+                        ->pluck('total', 'order_item_id')
+                    : collect();
+
                 $subtotal = 0;
                 $costAmount = 0;
+                $keptIds = [];
 
                 foreach ($validated['items'] as $item) {
                     $qty = (float) $item['quantity'];
@@ -400,9 +408,11 @@ class ErpOrderController extends Controller
 
                     $costPrice = (float) ($item['cost_price'] ?? 0);
                     $costTotal = $qty * $costPrice;
+                    $vatInputRate = (float) ($item['vat_input_rate'] ?? 0);
+                    $vatInputAmount = $costTotal * ($vatInputRate / 100);
                     $costAmount += $costTotal;
 
-                    $order->items()->create([
+                    $itemPayload = [
                         'product_name' => $item['product_name'],
                         'quantity' => $qty,
                         'unit' => $item['unit'] ?? 'Cái',
@@ -414,11 +424,52 @@ class ErpOrderController extends Controller
                         'supplier_name' => $item['supplier_name'] ?? null,
                         'cost_price' => $costPrice,
                         'cost_total' => $costTotal,
-                        'vat_input_rate' => (float) ($item['vat_input_rate'] ?? 0),
-                        'vat_input_amount' => $costTotal * ((float) ($item['vat_input_rate'] ?? 0) / 100),
+                        'vat_input_rate' => $vatInputRate,
+                        'vat_input_amount' => $vatInputAmount,
                         'vat_input_deductible' => (bool) ($item['vat_input_deductible'] ?? false),
                         'specifications' => $item['specifications'] ?? null,
-                    ]);
+                    ];
+
+                    $incomingId = !empty($item['id']) ? (int) $item['id'] : null;
+                    if ($incomingId && $existingItems->has($incomingId)) {
+                        $existing = $existingItems->get($incomingId);
+                        $directPaid = (float) ($paidByItem[$incomingId] ?? 0);
+                        if ($directPaid > 0) {
+                            $oldSupId = (int) ($existing->supplier_id ?? 0);
+                            $newSupId = (int) ($itemPayload['supplier_id'] ?? 0);
+                            abort_if(
+                                $oldSupId !== $newSupId,
+                                409,
+                                "Dòng \"{$existing->product_name}\" đã thanh toán xưởng (" . number_format($directPaid, 0, ',', '.') . " đ), không thể đổi sang xưởng khác."
+                            );
+                            $newTotalSupplierCost = $costTotal + $vatInputAmount;
+                            abort_if(
+                                $newTotalSupplierCost + 0.5 < $directPaid,
+                                409,
+                                "Dòng \"{$existing->product_name}\" đã thanh toán xưởng " . number_format($directPaid, 0, ',', '.') . " đ, tổng vốn mới không được nhỏ hơn số đã trả."
+                            );
+                        }
+                        // Cập nhật tại chỗ => GIỮ NGUYÊN id dòng cũ & giữ nguyên toàn bộ đối soát thanh toán xưởng!
+                        $existing->update($itemPayload);
+                        $keptIds[] = $incomingId;
+                    } else {
+                        $created = $order->items()->create($itemPayload);
+                        $keptIds[] = $created->id;
+                    }
+                }
+
+                // Chỉ xóa các dòng đã bị người dùng gỡ bỏ khỏi đơn (chặn xóa nếu dòng đó đã trả tiền xưởng)
+                $removedIds = $existingItems->keys()->diff($keptIds);
+                foreach ($removedIds as $remId) {
+                    $directPaid = (float) ($paidByItem[$remId] ?? 0);
+                    abort_if(
+                        $directPaid > 0,
+                        409,
+                        "Không thể xóa dòng sản phẩm đã phát sinh thanh toán nhà cung cấp (" . number_format($directPaid, 0, ',', '.') . " đ)."
+                    );
+                }
+                if ($removedIds->isNotEmpty()) {
+                    $order->items()->whereIn('id', $removedIds)->delete();
                 }
 
                 $order->subtotal = $subtotal;
