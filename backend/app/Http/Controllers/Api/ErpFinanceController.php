@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ErpOrder;
 use App\Models\ErpCashbookEntry;
+use App\Models\ErpSupplierPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 
@@ -143,34 +144,56 @@ class ErpFinanceController extends Controller
             ->limit(200)
             ->get($selectCols);
 
-        // General cashbook expenses in period (expenses not linked to order)
+        // General cashbook expenses in period (loại trừ category = 'advance' để KHÔNG trừ đúp tiền rút lãi cá nhân)
         $unlinkedExpenses = (float) ErpCashbookEntry::where('type', 'payment')
             ->whereNull('order_id')
+            ->where('category', '!=', 'advance')
             ->whereBetween('entry_date', [$fromDate, $toDate])
             ->sum('amount');
 
         $netProfit = max(0, $orderProfit - $unlinkedExpenses);
         $halfShare = $netProfit / 2;
 
-        // Advances paid out-of-pocket by each partner in this period
-        $hungAdvances = (float) ErpCashbookEntry::where('funding_owner', 'truong_hung')
+        $fromDateTime = $fromDate . ' 00:00:00';
+        $toDateTime = $toDate . ' 23:59:59';
+
+        // Advances paid out-of-pocket by each partner (gồm cả Sổ quỹ lẫn Chi trả Xưởng In!)
+        $hungCashbookAdvances = (float) ErpCashbookEntry::where('funding_owner', 'truong_hung')
             ->where('type', 'payment')
+            ->where('category', '!=', 'advance')
             ->whereBetween('entry_date', [$fromDate, $toDate])
             ->sum('amount');
+        $hungSupplierAdvances = (float) ErpSupplierPayment::where('funding_owner', 'truong_hung')
+            ->whereBetween('paid_at', [$fromDateTime, $toDateTime])
+            ->sum('amount');
+        $hungAdvances = $hungCashbookAdvances + $hungSupplierAdvances;
 
-        $nguyenAdvances = (float) ErpCashbookEntry::where('funding_owner', 'minh_nguyen')
+        $nguyenCashbookAdvances = (float) ErpCashbookEntry::where('funding_owner', 'minh_nguyen')
             ->where('type', 'payment')
+            ->where('category', '!=', 'advance')
+            ->whereBetween('entry_date', [$fromDate, $toDate])
+            ->sum('amount');
+        $nguyenSupplierAdvances = (float) ErpSupplierPayment::where('funding_owner', 'minh_nguyen')
+            ->whereBetween('paid_at', [$fromDateTime, $toDateTime])
+            ->sum('amount');
+        $nguyenAdvances = $nguyenCashbookAdvances + $nguyenSupplierAdvances;
+
+        // Withdrawals already received by each partner (chỉ tính phiếu chi category = 'advance')
+        $hungWithdrawals = (float) ErpCashbookEntry::where('type', 'payment')
+            ->where('category', 'advance')
+            ->where(function ($q) {
+                $q->where('payer_recipient', 'like', '%Hưng%')
+                  ->orWhere('payer_recipient', 'like', '%Hung%');
+            })
             ->whereBetween('entry_date', [$fromDate, $toDate])
             ->sum('amount');
 
-        // Withdrawals already received by each partner
-        $hungWithdrawals = (float) ErpCashbookEntry::where('category', 'advance')
-            ->where('payer_recipient', 'like', '%Hưng%')
-            ->whereBetween('entry_date', [$fromDate, $toDate])
-            ->sum('amount');
-
-        $nguyenWithdrawals = (float) ErpCashbookEntry::where('category', 'advance')
-            ->where('payer_recipient', 'like', '%Nguyên%')
+        $nguyenWithdrawals = (float) ErpCashbookEntry::where('type', 'payment')
+            ->where('category', 'advance')
+            ->where(function ($q) {
+                $q->where('payer_recipient', 'like', '%Nguyên%')
+                  ->orWhere('payer_recipient', 'like', '%Nguyen%');
+            })
             ->whereBetween('entry_date', [$fromDate, $toDate])
             ->sum('amount');
 

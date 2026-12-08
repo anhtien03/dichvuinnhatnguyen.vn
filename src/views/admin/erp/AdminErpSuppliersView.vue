@@ -425,31 +425,60 @@
         </div>
 
         <form @submit.prevent="submitPayment" class="space-y-3">
-          <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Số Tiền Trả Xưởng (VNĐ) (*)</label>
-            <input
-              v-model.number="paymentForm.amount"
-              type="number"
-              min="1"
-              required
-              class="w-full text-sm font-bold rounded-xl px-3 py-2 border text-right text-emerald-400"
-              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
-            />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Số Tiền Trả Xưởng (VNĐ) (*)</label>
+              <input
+                v-model.number="paymentForm.amount"
+                type="number"
+                min="1"
+                required
+                class="w-full text-sm font-bold rounded-xl px-3 py-2 border text-right text-emerald-500"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
+              />
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Ngày Chi Tiền (*)</label>
+              <input
+                v-model="paymentForm.paid_at"
+                type="date"
+                required
+                class="w-full text-xs font-bold rounded-xl px-3 py-2.5 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
+              />
+            </div>
           </div>
 
-          <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Tài Khoản Chi Tiền</label>
-            <select
-              v-model="paymentForm.payment_method"
-              class="w-full text-xs rounded-xl px-3 py-2 border"
-              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
-            >
-              <option value="bank_acb">ACB (51189927 - CTY IN ẤN NHẬT NGUYÊN)</option>
-              <option value="bank_mb">MB Bank (679838699 - HUYNH THANH TRUC)</option>
-              <option value="bank_minh_nguyen">TK MINH NGUYEN</option>
-              <option value="bank_truong_hung">TK TRUONG HUNG</option>
-              <option value="cash">Tiền mặt</option>
-            </select>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Tài Khoản Chi Tiền</label>
+              <select
+                v-model="paymentForm.payment_method"
+                @change="syncSupplierFundingOwner"
+                class="w-full text-xs rounded-xl px-3 py-2 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
+              >
+                <option value="bank_acb">ACB (51189927 - CTY IN ẤN NHẬT NGUYÊN)</option>
+                <option value="bank_mb">MB Bank (679838699 - HUYNH THANH TRUC)</option>
+                <option value="bank_minh_nguyen">TK MINH NGUYEN</option>
+                <option value="bank_truong_hung">TK TRUONG HUNG</option>
+                <option value="cash">Tiền mặt</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Nguồn Vốn / Người Chi</label>
+              <select
+                v-model="paymentForm.funding_owner"
+                class="w-full text-xs rounded-xl px-3 py-2 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
+              >
+                <option value="company">Tiền quỹ Công Ty</option>
+                <option value="truong_hung">Trường Hưng (Tiền túi ứng)</option>
+                <option value="minh_nguyen">Minh Nguyên (Tiền túi ứng)</option>
+              </select>
+            </div>
           </div>
 
           <div>
@@ -474,9 +503,10 @@
             </button>
             <button
               type="submit"
-              class="px-5 py-2 rounded-xl text-xs font-bold bg-brand-gold text-slate-950 hover:bg-amber-400"
+              :disabled="paymentSubmitting"
+              class="px-5 py-2 rounded-xl text-xs font-bold bg-brand-gold text-slate-950 hover:bg-amber-400 disabled:opacity-50 cursor-pointer"
             >
-              Xác Nhận Đã Chuyển Tiền
+              {{ paymentSubmitting ? 'Đang lưu...' : 'Xác Nhận Đã Chuyển Tiền' }}
             </button>
           </div>
         </form>
@@ -708,12 +738,25 @@ const supplierForm = reactive({
 const isPaymentModalOpen = ref(false)
 const currentSupplier = ref(null)
 const paymentTargetItem = ref(null)
+const paymentSubmitting = ref(false)
 const paymentForm = reactive({
   order_item_id: null,
   amount: 0,
+  paid_at: new Date().toISOString().substring(0, 10),
   payment_method: 'bank_acb',
+  funding_owner: 'company',
   note: ''
 })
+
+function syncSupplierFundingOwner() {
+  if (paymentForm.payment_method === 'bank_truong_hung') {
+    paymentForm.funding_owner = 'truong_hung'
+  } else if (paymentForm.payment_method === 'bank_minh_nguyen') {
+    paymentForm.funding_owner = 'minh_nguyen'
+  } else {
+    paymentForm.funding_owner = 'company'
+  }
+}
 
 const isDetailModalOpen = ref(false)
 const detailSupplier = ref(null)
@@ -811,7 +854,9 @@ function openPaymentModal(s) {
   paymentTargetItem.value = null
   paymentForm.order_item_id = null
   paymentForm.amount = Math.max(0, s.balance || 0)
+  paymentForm.paid_at = new Date().toISOString().substring(0, 10)
   paymentForm.payment_method = 'bank_acb'
+  paymentForm.funding_owner = 'company'
   paymentForm.note = 'Thanh toán tiền xưởng'
   isPaymentModalOpen.value = true
 }
@@ -821,14 +866,18 @@ function openItemPaymentModal(s, item) {
   paymentTargetItem.value = item
   paymentForm.order_item_id = item.id
   paymentForm.amount = Math.max(0, Math.round(item.remaining_amount ?? item.item_total_cost ?? 0))
+  paymentForm.paid_at = new Date().toISOString().substring(0, 10)
   paymentForm.payment_method = 'bank_acb'
+  paymentForm.funding_owner = 'company'
   const orderCode = item.order?.code || ('Đơn #' + item.order_id)
   paymentForm.note = `Thanh toán ${orderCode} - ${item.product_name}`
   isPaymentModalOpen.value = true
 }
 
 async function submitPayment() {
+  if (paymentSubmitting.value) return
   if (!currentSupplier.value || paymentForm.amount <= 0) return
+  paymentSubmitting.value = true
   try {
     await api.payErpSupplier(currentSupplier.value.id, paymentForm)
     isPaymentModalOpen.value = false
@@ -842,6 +891,8 @@ async function submitPayment() {
     }
   } catch (err) {
     swalError('Lỗi khi thanh toán', err.message || 'Không thể thanh toán')
+  } finally {
+    paymentSubmitting.value = false
   }
 }
 

@@ -75,9 +75,9 @@ class ErpCashbookController extends Controller
         ]);
 
         return \App\Services\ErpIdempotency::run($request, 'cashbook-create', $validated, function () use ($validated) {
-        // Auto generate code PT-YYMM-XXX or PC-YYMM-XXX
+        // Auto generate code PT-YYMM-XXX or PC-YYMM-XXX theo tháng của entry_date
         $prefix = ($validated['type'] === 'receipt') ? 'PT' : 'PC';
-        $period = date('ym');
+        $period = \Carbon\Carbon::parse($validated['entry_date'])->format('ym');
         $code = \App\Services\ErpCodeSequence::next('erp_cashbook_entries', "{$prefix}-{$period}-");
 
         $entry = ErpCashbookEntry::create([

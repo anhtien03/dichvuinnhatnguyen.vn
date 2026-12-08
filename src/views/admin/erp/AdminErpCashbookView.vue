@@ -296,6 +296,7 @@
               <label class="block text-[11px] text-slate-400 mb-1">Danh Mục Chi Tiêu (*)</label>
               <select
                 v-model="entryForm.category"
+                @change="onCategoryOrMethodChange"
                 class="w-full text-xs rounded-xl px-3 py-2 border"
                 :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
               >
@@ -313,6 +314,7 @@
               <label class="block text-[11px] text-slate-400 mb-1">Tài Khoản / Phương Thức</label>
               <select
                 v-model="entryForm.payment_method"
+                @change="onCategoryOrMethodChange"
                 class="w-full text-xs rounded-xl px-3 py-2 border"
                 :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
               >
@@ -505,6 +507,20 @@ function openCreateModal(t) {
   entryForm.description = ''
   entryForm.entry_date = new Date().toISOString().substring(0, 10)
   isModalOpen.value = true
+}
+
+function onCategoryOrMethodChange() {
+  if (entryForm.category === 'advance') {
+    entryForm.funding_owner = 'company'
+    return
+  }
+  if (entryForm.payment_method === 'bank_truong_hung') {
+    entryForm.funding_owner = 'truong_hung'
+  } else if (entryForm.payment_method === 'bank_minh_nguyen') {
+    entryForm.funding_owner = 'minh_nguyen'
+  } else {
+    entryForm.funding_owner = 'company'
+  }
 }
 
 async function submitEntry() {
