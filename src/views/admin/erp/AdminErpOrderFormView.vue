@@ -194,6 +194,29 @@
           </div>
 
           <div class="sm:col-span-6">
+            <label class="block text-xs font-bold mb-1 flex items-center justify-between gap-2" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">
+              <span>Tháng Chốt Lợi Nhuận (Tùy chọn)</span>
+              <button
+                v-if="orderForm.profit_period"
+                type="button"
+                @click="orderForm.profit_period = ''"
+                class="text-[10px] font-bold text-amber-500 hover:underline cursor-pointer"
+              >
+                Đặt lại tự động
+              </button>
+            </label>
+            <input
+              v-model="orderForm.profit_period"
+              type="month"
+              class="w-full text-xs rounded-xl px-3 py-2.5 border font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+            />
+            <p class="text-[10px] text-slate-400 mt-1">
+              Để trống = tự động tính lợi nhuận vào tháng khách thanh toán hết 100% (VD: đơn 30/11 trả đủ 08/12 → tính vào tháng 12). Chỉ chọn khi muốn ép đơn vào 1 tháng cố định.
+            </p>
+          </div>
+
+          <div class="sm:col-span-6">
             <label class="block text-xs font-bold mb-1" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">
               Ghi Chú Tiến Độ / Lưu Ý Khách Hàng
             </label>
@@ -817,6 +840,7 @@ const orderForm = reactive({
   customer_tax_code: '',
   printer_name: '',
   order_date: new Date().toISOString().substring(0, 10),
+  profit_period: '',
   notes: '',
   discount: 0,
   discount_mode: 'direct',
@@ -1206,6 +1230,7 @@ async function submitOrder() {
       customer_tax_code: orderForm.customer_tax_code,
       printer_name: orderForm.printer_name,
       order_date: orderForm.order_date,
+      profit_period: orderForm.profit_period || null,
       notes: orderForm.notes,
       discount: orderForm.discount || 0,
       discount_mode: orderForm.discount_mode || 'direct',
@@ -1284,6 +1309,7 @@ async function loadOrderData(id) {
       orderForm.customer_tax_code = order.customer_tax_code || ''
       orderForm.printer_name = order.printer_name || ''
       orderForm.order_date = order.created_at ? order.created_at.substring(0, 10) : new Date().toISOString().substring(0, 10)
+      orderForm.profit_period = order.profit_period || ''
       orderForm.notes = order.notes || ''
       orderForm.discount = order.discount || 0
       orderForm.discount_mode = order.discount_mode || 'direct'

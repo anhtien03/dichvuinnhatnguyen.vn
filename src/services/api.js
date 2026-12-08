@@ -475,7 +475,10 @@ if (typeof performance !== 'undefined' && typeof performance.getEntriesByType ==
       deleteErpCashbook: (id) => apiRequest(`/admin/erp/cashbook/${id}`, { method: 'DELETE' }),
 
       // ERP - Finance & Profit
-      getErpDashboard: () => apiRequest('/admin/erp/finance/dashboard'),
+      getErpDashboard: (params = {}) => {
+        const query = new URLSearchParams(params).toString()
+        return apiRequest(`/admin/erp/finance/dashboard${query ? '?' + query : ''}`)
+      },
       getErpProfitSharing: (params = {}) => {
         const query = new URLSearchParams(params).toString()
         return apiRequest(`/admin/erp/finance/profit-sharing${query ? '?' + query : ''}`)

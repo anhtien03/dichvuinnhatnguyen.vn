@@ -108,6 +108,7 @@ class ErpOrderController extends Controller
             'printer_name' => 'nullable|string',
             'followers' => 'nullable|string',
             'order_date' => 'nullable|date',
+            'profit_period' => 'nullable|regex:/^\d{4}-\d{2}$/',
             'notes' => 'nullable|string',
 
             // Financial & shipping
@@ -276,6 +277,10 @@ class ErpOrderController extends Controller
                 'profit_amount' => $profitAmount,
                 'paid_amount' => $paidAmount,
                 'payment_status' => $paymentStatus,
+                'paid_full_at' => $paymentStatus === 'paid'
+                    ? (!empty($validated['order_date']) ? \Carbon\Carbon::parse($validated['order_date']) : now())
+                    : null,
+                'profit_period' => !empty($validated['profit_period']) ? $validated['profit_period'] : null,
                 'is_vat_required' => (bool) ($validated['is_vat_required'] ?? false),
                 'invoice_number' => $validated['invoice_number'] ?? null,
                 'invoice_status' => (!empty($validated['invoice_number']) ? 'issued' : (($validated['is_vat_required'] ?? false) ? 'pending' : 'none')),
@@ -337,6 +342,7 @@ class ErpOrderController extends Controller
             'printer_name' => 'nullable|string',
             'followers' => 'nullable|string',
             'order_date' => 'nullable|date',
+            'profit_period' => 'nullable|regex:/^\d{4}-\d{2}$/',
             'notes' => 'nullable|string',
             'production_stage' => 'nullable|string|in:cho_duyet_file,thiet_ke,gui_file_in,dang_in,gia_cong,da_in_xong,dang_giao,hoan_thanh',
             'is_vat_required' => 'nullable|boolean',
@@ -455,10 +461,19 @@ class ErpOrderController extends Controller
             $order->paid_amount = $paidTotal;
             if ($paidTotal >= $order->total_amount && $order->total_amount > 0) {
                 $order->payment_status = 'paid';
+                if (!$order->paid_full_at) {
+                    $lastPaidAt = $order->payments()->max('paid_at');
+                    $order->paid_full_at = $lastPaidAt ? \Carbon\Carbon::parse($lastPaidAt) : now();
+                }
             } elseif ($paidTotal > 0) {
                 $order->payment_status = 'partial';
+                $order->paid_full_at = null;
             } else {
                 $order->payment_status = 'unpaid';
+                $order->paid_full_at = null;
+            }
+            if (array_key_exists('profit_period', $validated)) {
+                $order->profit_period = !empty($validated['profit_period']) ? $validated['profit_period'] : null;
             }
 
             if (isset($validated['customer_name'])) $order->customer_name = $validated['customer_name'];
@@ -550,10 +565,15 @@ class ErpOrderController extends Controller
         $order->paid_amount = $newPaidTotal;
         if ($newPaidTotal >= $order->total_amount && $order->total_amount > 0) {
             $order->payment_status = 'paid';
+            // Ghi nhận ngày tất toán theo ngày của đợt thanh toán cuối cùng => lợi nhuận tự động tính vào đúng tháng đó
+            $paidAtDate = !empty($validated['paid_at']) ? \Carbon\Carbon::parse($validated['paid_at']) : now();
+            $order->paid_full_at = $paidAtDate;
         } elseif ($newPaidTotal > 0) {
             $order->payment_status = 'partial';
+            $order->paid_full_at = null;
         } else {
             $order->payment_status = 'unpaid';
+            $order->paid_full_at = null;
         }
         $order->save();
 

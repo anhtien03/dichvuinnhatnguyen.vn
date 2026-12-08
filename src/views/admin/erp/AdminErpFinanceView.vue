@@ -11,8 +11,34 @@
         </p>
       </div>
 
-      <!-- Date Filter -->
-      <div class="flex items-center gap-2">
+      <!-- Date Filter & Profit Basis Toggle -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div
+          class="inline-flex rounded-xl border p-0.5 text-[11px] font-bold"
+          :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-slate-100 border-slate-200'"
+        >
+          <button
+            type="button"
+            @click="setProfitBasis('paid')"
+            class="px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+            :class="profitBasis === 'paid'
+              ? 'bg-emerald-600 text-white shadow-xs'
+              : (isDarkMode ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')"
+          >
+            Theo tháng thanh toán đủ
+          </button>
+          <button
+            type="button"
+            @click="setProfitBasis('created')"
+            class="px-2.5 py-1.5 rounded-lg transition-all cursor-pointer"
+            :class="profitBasis === 'created'
+              ? 'bg-brand-gold text-slate-950 shadow-xs'
+              : (isDarkMode ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900')"
+          >
+            Theo ngày tạo đơn
+          </button>
+        </div>
+
         <input
           v-model="fromDate"
           type="date"
@@ -32,6 +58,27 @@
         >
           Quyết Toán
         </button>
+      </div>
+    </div>
+
+    <!-- Settlement Mode Info Banner -->
+    <div
+      class="px-4 py-3 rounded-2xl border text-xs flex flex-wrap items-center justify-between gap-2"
+      :class="profitBasis === 'paid'
+        ? (isDarkMode ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-800')
+        : (isDarkMode ? 'bg-amber-500/10 border-amber-500/25 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800')"
+    >
+      <div>
+        <span v-if="profitBasis === 'paid'">
+          <strong>Đang tính theo tháng thanh toán đủ:</strong> {{ financeData.counted_orders_count }} đơn đã tất toán (hoặc chốt kỳ thủ công) trong kỳ này.
+          <span class="opacity-80">(Đơn tạo cuối tháng trước nhưng sang tháng này mới trả hết sẽ tự động tính vào tháng này.)</span>
+        </span>
+        <span v-else>
+          <strong>Đang xem đối chiếu theo ngày tạo đơn:</strong> {{ financeData.counted_orders_count }} đơn tạo trong kỳ (bao gồm cả đơn chưa thu đủ tiền).
+        </span>
+      </div>
+      <div v-if="profitBasis === 'paid' && financeData.pending_unpaid_orders_count > 0" class="font-bold text-amber-500">
+        Chờ tất toán: {{ financeData.pending_unpaid_orders_count }} đơn ({{ formatMoney(financeData.pending_unpaid_profit) }} lãi chưa chia)
       </div>
     </div>
 
@@ -156,6 +203,63 @@
       :to-date="toDate"
     />
 
+    <!-- Orders Breakdown Counted in This Period -->
+    <div class="p-6 rounded-3xl border space-y-4" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-black">Chi Tiết Đơn Hàng Được Tính Lợi Nhuận Kỳ Này ({{ ordersBreakdown.length }} đơn)</h2>
+          <p class="text-xs text-slate-400">Đối soát từng đơn được cộng vào bảng chia lãi 50/50 từ {{ fromDate }} đến {{ toDate }}</p>
+        </div>
+      </div>
+
+      <div v-if="ordersBreakdown.length" class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="uppercase font-bold tracking-wider border-b" :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'">
+            <tr>
+              <th class="py-2.5 px-3">Mã Đơn</th>
+              <th class="py-2.5 px-3">Khách Hàng</th>
+              <th class="py-2.5 px-3">Ngày Tạo</th>
+              <th class="py-2.5 px-3">Tất Toán / Chốt Kỳ</th>
+              <th class="py-2.5 px-3 text-right">Doanh Thu</th>
+              <th class="py-2.5 px-3 text-right">Vốn Xưởng</th>
+              <th class="py-2.5 px-3 text-right">Lợi Nhuận</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y" :class="isDarkMode ? 'divide-[#2E3A47]' : 'divide-slate-100'">
+            <tr
+              v-for="ord in ordersBreakdown"
+              :key="ord.id"
+              class="hover:bg-brand-gold/5 transition-colors"
+              :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'"
+            >
+              <td class="py-2.5 px-3 font-mono font-bold">
+                <router-link :to="`/he-thong-admin/orders/${ord.id}/edit`" class="text-brand-gold hover:underline">
+                  {{ ord.code }}
+                </router-link>
+              </td>
+              <td class="py-2.5 px-3 font-semibold">{{ ord.customer_name }}</td>
+              <td class="py-2.5 px-3 text-slate-400">{{ formatShortDate(ord.created_at) }}</td>
+              <td class="py-2.5 px-3">
+                <span v-if="ord.profit_period" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-500">
+                  Chốt tay: {{ ord.profit_period }}
+                </span>
+                <span v-else-if="ord.paid_full_at" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-500">
+                  Trả đủ: {{ formatShortDate(ord.paid_full_at) }}
+                </span>
+                <span v-else class="text-[10px] text-slate-400">{{ ord.payment_status }}</span>
+              </td>
+              <td class="py-2.5 px-3 text-right font-semibold">{{ formatMoney(ord.total_amount) }}</td>
+              <td class="py-2.5 px-3 text-right text-slate-400">{{ formatMoney(ord.cost_amount) }}</td>
+              <td class="py-2.5 px-3 text-right font-black text-emerald-400">{{ formatMoney(ord.profit_amount) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="py-6 text-center text-xs text-slate-400 italic">
+        Chưa có đơn hàng nào được ghi nhận lợi nhuận trong khoảng thời gian này.
+      </div>
+    </div>
+
     <!-- 12-Month Performance Chart Table -->
     <div class="p-6 rounded-3xl border space-y-4" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
       <div class="flex items-center justify-between">
@@ -214,14 +318,20 @@ const { isDarkMode } = useAdminTheme()
 const now = new Date()
 const fromDate = ref(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().substring(0, 10))
 const toDate = ref(new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().substring(0, 10))
+const profitBasis = ref('paid')
 
 const financeData = reactive({
+  counted_orders_count: 0,
+  pending_unpaid_orders_count: 0,
+  pending_unpaid_profit: 0,
   total_revenue: 0,
   total_cost: 0,
   order_profit: 0,
   unlinked_expenses: 0,
   net_profit: 0
 })
+
+const ordersBreakdown = ref([])
 
 const partners = reactive({
   truong_hung: null,
@@ -236,7 +346,8 @@ async function fetchProfitSharing() {
     const [profitRes, cashbookRes] = await Promise.all([
       api.getErpProfitSharing({
         from_date: fromDate.value,
-        to_date: toDate.value
+        to_date: toDate.value,
+        profit_basis: profitBasis.value
       }),
       api.getErpCashbookStats({
         from_date: fromDate.value,
@@ -245,6 +356,7 @@ async function fetchProfitSharing() {
     ])
     if (profitRes.data) {
       Object.assign(financeData, profitRes.data)
+      ordersBreakdown.value = Array.isArray(profitRes.data.orders_breakdown) ? profitRes.data.orders_breakdown : []
       if (profitRes.data.partners) {
         partners.truong_hung = profitRes.data.partners.truong_hung
         partners.minh_nguyen = profitRes.data.partners.minh_nguyen
@@ -260,13 +372,26 @@ async function fetchProfitSharing() {
 
 async function fetchDashboard() {
   try {
-    const res = await api.getErpDashboard()
+    const res = await api.getErpDashboard({ profit_basis: profitBasis.value })
     if (res.data && res.data.chart_data) {
       chartData.value = res.data.chart_data
     }
   } catch (err) {
     console.error('Failed to load dashboard overview', err)
   }
+}
+
+function setProfitBasis(basis) {
+  profitBasis.value = basis
+  fetchProfitSharing()
+  fetchDashboard()
+}
+
+function formatShortDate(dt) {
+  if (!dt) return '—'
+  const s = String(dt).substring(0, 10)
+  const parts = s.split('-')
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : s
 }
 
 function formatMoney(num) {
