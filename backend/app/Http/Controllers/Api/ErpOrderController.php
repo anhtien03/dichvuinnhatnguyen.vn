@@ -548,6 +548,7 @@ class ErpOrderController extends Controller
             'funding_owner' => 'nullable|string|in:company,truong_hung,minh_nguyen',
             'note' => 'nullable|string',
             'paid_at' => 'nullable|date',
+            'profit_period' => 'nullable|regex:/^\d{4}-\d{2}$/',
         ]);
 
         return \App\Services\ErpIdempotency::run($request, 'order-payment:'.$id, $validated, function () use ($id, $validated) {
@@ -574,6 +575,9 @@ class ErpOrderController extends Controller
         } else {
             $order->payment_status = 'unpaid';
             $order->paid_full_at = null;
+        }
+        if (array_key_exists('profit_period', $validated)) {
+            $order->profit_period = !empty($validated['profit_period']) ? $validated['profit_period'] : null;
         }
         $order->save();
 

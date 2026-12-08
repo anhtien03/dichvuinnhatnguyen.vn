@@ -940,19 +940,56 @@
             Ghi Nhận Đặt Cọc / Thanh Toán
           </h3>
           <p class="text-xs text-slate-400">
-            Đơn: <span class="font-bold text-white">{{ currentPaymentOrder?.code }}</span> - Còn thiếu: <span class="font-bold text-red-400">{{ formatMoney(currentPaymentOrder ? (currentPaymentOrder.total_amount - currentPaymentOrder.paid_amount) : 0) }}</span>
+            Đơn: <span class="font-bold" :class="isDarkMode ? 'text-white' : 'text-slate-900'">{{ currentPaymentOrder?.code }}</span> - Còn thiếu: <span class="font-bold text-red-500">{{ formatMoney(currentPaymentOrder ? Math.max(0, currentPaymentOrder.total_amount - currentPaymentOrder.paid_amount) : 0) }}</span>
           </p>
 
           <form @submit.prevent="submitPayment" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Số Tiền Thanh Toán (VNĐ) (*)</label>
+                <input
+                  v-model.number="paymentForm.amount"
+                  type="number"
+                  min="1"
+                  required
+                  class="w-full text-sm font-bold rounded-xl px-3 py-2 border text-right text-emerald-500"
+                  :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
+                />
+              </div>
+
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Ngày Thanh Toán (*)</label>
+                <input
+                  v-model="paymentForm.paid_at"
+                  type="date"
+                  required
+                  class="w-full text-xs font-bold rounded-xl px-3 py-2.5 border"
+                  :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
+                />
+              </div>
+            </div>
+
             <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Số Tiền Thanh Toán (VNĐ) (*)</label>
+              <label class="block text-[11px] text-slate-400 mb-1">Tính Lợi Nhuận Đơn Này Vào Tháng</label>
+              <select
+                v-model="paymentForm.profit_mode"
+                class="w-full text-xs font-semibold rounded-xl px-3 py-2 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
+              >
+                <option value="auto_paid_month">
+                  Tự động theo ngày thanh toán đủ ({{ paymentPaidMonthLabel }})
+                </option>
+                <option value="order_month">
+                  Tính vào tháng lập đơn ({{ paymentOrderMonthLabel }})
+                </option>
+                <option value="custom">Chọn tháng khác...</option>
+              </select>
               <input
-                v-model.number="paymentForm.amount"
-                type="number"
-                min="1"
-                required
-                class="w-full text-sm font-bold rounded-xl px-3 py-2 border text-right text-emerald-400"
-                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
+                v-if="paymentForm.profit_mode === 'custom'"
+                v-model="paymentForm.custom_profit_period"
+                type="month"
+                class="mt-2 w-full text-xs font-bold rounded-xl px-3 py-2 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
               />
             </div>
 
@@ -1108,8 +1145,23 @@ const isPaymentModalOpen = ref(false)
 const currentPaymentOrder = ref(null)
 const paymentForm = reactive({
   amount: 0,
+  paid_at: new Date().toISOString().substring(0, 10),
+  profit_mode: 'auto_paid_month',
+  custom_profit_period: '',
   payment_method: 'bank_acb',
   note: ''
+})
+
+const paymentPaidMonthLabel = computed(() => {
+  const d = paymentForm.paid_at || new Date().toISOString().substring(0, 10)
+  const [y, m] = d.split('-')
+  return y && m ? `Tháng ${m}/${y}` : ''
+})
+
+const paymentOrderMonthLabel = computed(() => {
+  const d = currentPaymentOrder.value?.created_at?.substring(0, 10) || new Date().toISOString().substring(0, 10)
+  const [y, m] = d.split('-')
+  return y && m ? `Tháng ${m}/${y}` : ''
 })
 
 // Calculations in Order Form
@@ -1614,6 +1666,19 @@ function openPaymentModal(order) {
   paymentRequestKey = crypto.randomUUID()
   currentPaymentOrder.value = order
   paymentForm.amount = Math.max(0, order.total_amount - order.paid_amount)
+  paymentForm.paid_at = new Date().toISOString().substring(0, 10)
+  if (order.profit_period) {
+    const orderMonth = order.created_at ? order.created_at.substring(0, 7) : ''
+    if (order.profit_period === orderMonth) {
+      paymentForm.profit_mode = 'order_month'
+    } else {
+      paymentForm.profit_mode = 'custom'
+      paymentForm.custom_profit_period = order.profit_period
+    }
+  } else {
+    paymentForm.profit_mode = 'auto_paid_month'
+    paymentForm.custom_profit_period = paymentForm.paid_at.substring(0, 7)
+  }
   paymentForm.payment_method = 'bank_acb'
   paymentForm.note = 'Thanh toán tiền hàng'
   isPaymentModalOpen.value = true
@@ -1624,7 +1689,23 @@ async function submitPayment() {
   if (!currentPaymentOrder.value || paymentForm.amount <= 0) return
   paymentSubmitting = true
   try {
-    await api.addErpOrderPayment(currentPaymentOrder.value.id, paymentForm, paymentRequestKey)
+    let resolvedProfitPeriod = null
+    if (paymentForm.profit_mode === 'order_month') {
+      resolvedProfitPeriod = currentPaymentOrder.value.created_at
+        ? currentPaymentOrder.value.created_at.substring(0, 7)
+        : null
+    } else if (paymentForm.profit_mode === 'custom' && paymentForm.custom_profit_period) {
+      resolvedProfitPeriod = paymentForm.custom_profit_period
+    }
+
+    const payload = {
+      amount: paymentForm.amount,
+      paid_at: paymentForm.paid_at,
+      profit_period: resolvedProfitPeriod,
+      payment_method: paymentForm.payment_method,
+      note: paymentForm.note
+    }
+    await api.addErpOrderPayment(currentPaymentOrder.value.id, payload, paymentRequestKey)
     isPaymentModalOpen.value = false
     swalToast('Đã ghi nhận thanh toán')
     fetchOrders()
