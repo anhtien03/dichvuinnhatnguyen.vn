@@ -122,6 +122,10 @@ class ErpOrderController extends Controller
             'commission_amount' => 'nullable|numeric|min:0',
             'paid_amount' => 'nullable|numeric|min:0',
             'payment_method' => 'nullable|string',
+            'initial_payment' => 'nullable|array',
+            'initial_payment.amount' => 'nullable|numeric|min:0',
+            'initial_payment.payment_method' => 'nullable|string',
+            'initial_payment.note' => 'nullable|string',
 
             // VAT invoice flag
             'is_vat_required' => 'nullable|boolean',
@@ -133,11 +137,13 @@ class ErpOrderController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
             'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.line_total' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|string',
             'items.*.discount_value' => 'nullable|numeric|min:0',
             'items.*.supplier_id' => 'nullable|integer',
             'items.*.supplier_name' => 'nullable|string',
             'items.*.cost_price' => 'nullable|numeric|min:0',
+            'items.*.cost_total' => 'nullable|numeric|min:0',
             'items.*.vat_input_rate' => 'nullable|numeric|min:0',
             'items.*.vat_input_deductible' => 'nullable|boolean',
             'items.*.specifications' => 'nullable|string',
@@ -166,12 +172,15 @@ class ErpOrderController extends Controller
             // Calculate totals from items
             $subtotal = 0;
             $costAmount = 0;
+            $supplierVatTotal = 0;
             $itemsData = [];
 
             foreach ($validated['items'] as $item) {
                 $qty = (float) $item['quantity'];
                 $price = (float) $item['unit_price'];
-                $rowSubtotal = $qty * $price;
+                $rowSubtotal = (isset($item['line_total']) && $item['line_total'] !== '' && $item['line_total'] !== null)
+                    ? (float) $item['line_total']
+                    : ($qty * $price);
 
                 // row discount
                 $rowDisc = 0;
@@ -180,13 +189,19 @@ class ErpOrderController extends Controller
                 } elseif (!empty($item['discount_type']) && $item['discount_type'] === 'fixed') {
                     $rowDisc = (float) ($item['discount_value'] ?? 0);
                 }
-                $rowFinalSubtotal = max(0, $rowSubtotal - $rowDisc);
+                $rowFinalSubtotal = max(0, round($rowSubtotal - $rowDisc));
                 $subtotal += $rowFinalSubtotal;
 
                 // cost
                 $costPrice = (float) ($item['cost_price'] ?? 0);
-                $costTotal = $qty * $costPrice;
+                $costTotal = (isset($item['cost_total']) && $item['cost_total'] !== '' && $item['cost_total'] !== null)
+                    ? round((float) $item['cost_total'])
+                    : round($qty * $costPrice);
                 $costAmount += $costTotal;
+
+                $vatInputRate = (float) ($item['vat_input_rate'] ?? 0);
+                $vatInputAmount = round($costTotal * ($vatInputRate / 100));
+                $supplierVatTotal += $vatInputAmount;
 
                 $itemsData[] = [
                     'product_name' => $item['product_name'],
@@ -200,8 +215,8 @@ class ErpOrderController extends Controller
                     'supplier_name' => $item['supplier_name'] ?? null,
                     'cost_price' => $costPrice,
                     'cost_total' => $costTotal,
-                    'vat_input_rate' => (float) ($item['vat_input_rate'] ?? 0),
-                    'vat_input_amount' => $costTotal * ((float) ($item['vat_input_rate'] ?? 0) / 100),
+                    'vat_input_rate' => $vatInputRate,
+                    'vat_input_amount' => $vatInputAmount,
                     'vat_input_deductible' => (bool) ($item['vat_input_deductible'] ?? false),
                     'specifications' => $item['specifications'] ?? null,
                 ];
@@ -237,10 +252,19 @@ class ErpOrderController extends Controller
             $surcharge = (float) ($validated['surcharge'] ?? 0);
 
             // Bill khách trả: Tiền in + VAT + Ship thu khách + Phụ thu (không trừ chiết khấu)
-            $totalAmount = max(0, $subtotal + $vatAmount + $shipCustomer + $surcharge);
-            // Lợi nhuận gộp: trừ thẳng tiền ship Grab & chiết khấu / hoa hồng
-            $profitAmount = ($subtotal + $shipCustomer + $surcharge) - $costAmount - $commissionOrDiscount - $shipShop;
-            $paidAmount = (float) ($validated['paid_amount'] ?? 0);
+            $vatAmount = round($vatAmount);
+            $totalAmount = max(0, round($subtotal + $vatAmount + $shipCustomer + $surcharge));
+            // Lợi nhuận gộp khớp 100% với Frontend (tính cả trường hợp xưởng có VAT đầu vào nhưng khách không lấy VAT)
+            $totalSupplierDebt = $costAmount + $supplierVatTotal;
+            if ($vatRate > 0) {
+                $taxPayable = max(0, $vatAmount - $supplierVatTotal);
+                $profitAmount = round($totalAmount - $totalSupplierDebt - $shipShop - $commissionOrDiscount - $taxPayable);
+            } else {
+                $profitAmount = round(($subtotal + $shipCustomer + $surcharge) - $totalSupplierDebt - $shipShop - $commissionOrDiscount);
+            }
+            $paidAmount = (float) ($validated['paid_amount'] ?? ($validated['initial_payment']['amount'] ?? 0));
+            $initialPaymentMethod = $validated['payment_method'] ?? ($validated['initial_payment']['payment_method'] ?? 'bank_acb');
+            $initialPaymentNote = $validated['initial_payment']['note'] ?? 'Khách đặt cọc / thanh toán khi tạo đơn';
 
             $paymentStatus = 'unpaid';
             if ($paidAmount >= $totalAmount && $totalAmount > 0) {
@@ -302,9 +326,9 @@ class ErpOrderController extends Controller
             if ($paidAmount > 0) {
                 $order->payments()->create([
                     'amount' => $paidAmount,
-                    'payment_method' => $validated['payment_method'] ?? 'bank_acb',
+                    'payment_method' => $initialPaymentMethod,
                     'funding_owner' => 'company',
-                    'note' => 'Khách đặt cọc / thanh toán khi tạo đơn',
+                    'note' => $initialPaymentNote,
                     'paid_at' => !empty($validated['order_date']) ? \Carbon\Carbon::parse($validated['order_date']) : now(),
                     'created_by' => auth()->id(),
                 ]);
@@ -363,11 +387,13 @@ class ErpOrderController extends Controller
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit' => 'nullable|string',
             'items.*.unit_price' => 'required|numeric|min:0',
+            'items.*.line_total' => 'nullable|numeric|min:0',
             'items.*.discount_type' => 'nullable|string',
             'items.*.discount_value' => 'nullable|numeric|min:0',
             'items.*.supplier_id' => 'nullable|integer',
             'items.*.supplier_name' => 'nullable|string',
             'items.*.cost_price' => 'nullable|numeric|min:0',
+            'items.*.cost_total' => 'nullable|numeric|min:0',
             'items.*.vat_input_rate' => 'nullable|numeric|min:0',
             'items.*.vat_input_deductible' => 'nullable|boolean',
             'items.*.specifications' => 'nullable|string',
@@ -395,7 +421,9 @@ class ErpOrderController extends Controller
                 foreach ($validated['items'] as $item) {
                     $qty = (float) $item['quantity'];
                     $price = (float) $item['unit_price'];
-                    $rowSubtotal = $qty * $price;
+                    $rowSubtotal = (isset($item['line_total']) && $item['line_total'] !== '' && $item['line_total'] !== null)
+                        ? (float) $item['line_total']
+                        : ($qty * $price);
 
                     $rowDisc = 0;
                     if (!empty($item['discount_type']) && $item['discount_type'] === 'percent') {
@@ -403,13 +431,15 @@ class ErpOrderController extends Controller
                     } elseif (!empty($item['discount_type']) && $item['discount_type'] === 'fixed') {
                         $rowDisc = (float) ($item['discount_value'] ?? 0);
                     }
-                    $rowFinalSubtotal = max(0, $rowSubtotal - $rowDisc);
+                    $rowFinalSubtotal = max(0, round($rowSubtotal - $rowDisc));
                     $subtotal += $rowFinalSubtotal;
 
                     $costPrice = (float) ($item['cost_price'] ?? 0);
-                    $costTotal = $qty * $costPrice;
+                    $costTotal = (isset($item['cost_total']) && $item['cost_total'] !== '' && $item['cost_total'] !== null)
+                        ? round((float) $item['cost_total'])
+                        : round($qty * $costPrice);
                     $vatInputRate = (float) ($item['vat_input_rate'] ?? 0);
-                    $vatInputAmount = $costTotal * ($vatInputRate / 100);
+                    $vatInputAmount = round($costTotal * ($vatInputRate / 100));
                     $costAmount += $costTotal;
 
                     $itemPayload = [
@@ -501,11 +531,18 @@ class ErpOrderController extends Controller
 
             // Recalculate
             $commissionOrDiscount = $order->discount_mode === 'monthly_commission' ? $order->commission_amount : $order->discount;
-            $order->vat_amount = $order->subtotal * ($order->vat_rate / 100);
+            $order->vat_amount = round($order->subtotal * ($order->vat_rate / 100));
             // Bill khách trả: Tiền in + VAT + Ship thu khách + Phụ thu (không trừ chiết khấu)
-            $order->total_amount = max(0, $order->subtotal + $order->vat_amount + $order->shipping_fee_customer + $order->surcharge);
-            // Lợi nhuận gộp: trừ thẳng tiền ship Grab & chiết khấu / hoa hồng
-            $order->profit_amount = ($order->subtotal + $order->shipping_fee_customer + $order->surcharge) - $order->cost_amount - $commissionOrDiscount - $order->shipping_fee_shop;
+            $order->total_amount = max(0, round($order->subtotal + $order->vat_amount + $order->shipping_fee_customer + $order->surcharge));
+            // Lợi nhuận gộp khớp 100% với Frontend (có tính VAT đầu vào xưởng in)
+            $supplierVatTotal = (float) $order->items()->sum('vat_input_amount');
+            $totalSupplierDebt = $order->cost_amount + $supplierVatTotal;
+            if ($order->vat_rate > 0) {
+                $taxPayable = max(0, $order->vat_amount - $supplierVatTotal);
+                $order->profit_amount = round($order->total_amount - $totalSupplierDebt - $order->shipping_fee_shop - $commissionOrDiscount - $taxPayable);
+            } else {
+                $order->profit_amount = round(($order->subtotal + $order->shipping_fee_customer + $order->surcharge) - $totalSupplierDebt - $order->shipping_fee_shop - $commissionOrDiscount);
+            }
 
             // Recalculate paid amount from payment rows
             $paidTotal = (float) $order->payments()->sum('amount');

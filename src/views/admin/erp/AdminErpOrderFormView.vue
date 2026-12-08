@@ -1292,6 +1292,8 @@ async function submitOrder() {
     }
 
     if (!isEditing.value && orderForm.paid_amount > 0) {
+      payload.paid_amount = orderForm.paid_amount
+      payload.payment_method = orderForm.payment_method || 'bank_acb'
       payload.initial_payment = {
         amount: orderForm.paid_amount,
         payment_method: orderForm.payment_method || 'bank_acb',
