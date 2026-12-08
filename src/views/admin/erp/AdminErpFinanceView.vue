@@ -86,22 +86,22 @@
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
       <div class="p-5 rounded-2xl border" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
         <div class="text-[11px] font-bold uppercase text-slate-400">Tổng Doanh Thu Đơn Hàng</div>
-        <div class="text-xl sm:text-2xl font-black text-amber-400 mt-2">{{ formatMoney(financeData.total_revenue) }}</div>
+        <div class="text-xl sm:text-2xl font-black mt-2" :class="isDarkMode ? 'text-amber-400' : 'text-amber-600'">{{ formatMoney(financeData.total_revenue) }}</div>
       </div>
 
       <div class="p-5 rounded-2xl border" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
         <div class="text-[11px] font-bold uppercase text-slate-400">Tổng Vốn Xưởng In</div>
-        <div class="text-xl sm:text-2xl font-black text-slate-300 mt-2">{{ formatMoney(financeData.total_cost) }}</div>
+        <div class="text-xl sm:text-2xl font-black mt-2" :class="isDarkMode ? 'text-slate-200' : 'text-slate-800'">{{ formatMoney(financeData.total_cost) }}</div>
       </div>
 
       <div class="p-5 rounded-2xl border" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
         <div class="text-[11px] font-bold uppercase text-slate-400">Chi Phí Chung Ngoài Đơn</div>
-        <div class="text-xl sm:text-2xl font-black text-rose-400 mt-2">{{ formatMoney(financeData.unlinked_expenses) }}</div>
+        <div class="text-xl sm:text-2xl font-black mt-2" :class="isDarkMode ? 'text-rose-400' : 'text-rose-600'">{{ formatMoney(financeData.unlinked_expenses) }}</div>
       </div>
 
       <div class="p-5 rounded-2xl border" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'">
         <div class="text-[11px] font-bold uppercase text-slate-400">Lợi Nhuận Ròng Thực Tế</div>
-        <div class="text-xl sm:text-2xl font-black text-emerald-400 mt-2">{{ formatMoney(financeData.net_profit) }}</div>
+        <div class="text-xl sm:text-2xl font-black mt-2" :class="isDarkMode ? 'text-emerald-400' : 'text-emerald-600'">{{ formatMoney(financeData.net_profit) }}</div>
       </div>
     </div>
 
@@ -142,10 +142,10 @@
         </div>
 
         <div class="pt-3 p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between">
-          <div class="text-xs font-bold uppercase tracking-wider text-blue-300">
+          <div class="text-xs font-bold uppercase tracking-wider" :class="isDarkMode ? 'text-blue-300' : 'text-blue-800'">
             Thực Nhận Kỳ Này:
           </div>
-          <div class="text-xl sm:text-2xl font-black text-brand-gold">
+          <div class="text-xl sm:text-2xl font-black" :class="isDarkMode ? 'text-brand-gold' : 'text-amber-600'">
             {{ formatMoney(partners.truong_hung?.final_payout) }}
           </div>
         </div>
@@ -186,10 +186,10 @@
         </div>
 
         <div class="pt-3 p-4 rounded-2xl bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-between">
-          <div class="text-xs font-bold uppercase tracking-wider text-amber-300">
+          <div class="text-xs font-bold uppercase tracking-wider" :class="isDarkMode ? 'text-amber-300' : 'text-amber-800'">
             Thực Nhận Kỳ Này:
           </div>
-          <div class="text-xl sm:text-2xl font-black text-brand-gold">
+          <div class="text-xl sm:text-2xl font-black" :class="isDarkMode ? 'text-brand-gold' : 'text-amber-600'">
             {{ formatMoney(partners.minh_nguyen?.final_payout) }}
           </div>
         </div>

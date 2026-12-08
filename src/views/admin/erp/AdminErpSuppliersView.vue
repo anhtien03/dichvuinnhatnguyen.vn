@@ -286,7 +286,11 @@
         class="relative w-full max-w-lg rounded-3xl border shadow-2xl p-6 space-y-4"
         :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
       >
-        <button @click="isModalOpen = false" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white">
+        <button
+          @click="isModalOpen = false"
+          class="absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer"
+          :class="isDarkMode ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'"
+        >
           <X class="w-5 h-5" />
         </button>
 
@@ -399,7 +403,11 @@
         class="relative w-full max-w-md rounded-3xl border shadow-2xl p-6 space-y-4"
         :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
       >
-        <button @click="isPaymentModalOpen = false" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white">
+        <button
+          @click="isPaymentModalOpen = false"
+          class="absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer"
+          :class="isDarkMode ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'"
+        >
           <X class="w-5 h-5" />
         </button>
 
@@ -496,8 +504,8 @@
             <button
               type="button"
               @click="isPaymentModalOpen = false"
-              class="px-4 py-2 rounded-xl text-xs border"
-              :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-200'"
+              class="px-4 py-2 rounded-xl text-xs border cursor-pointer"
+              :class="isDarkMode ? 'border-[#2E3A47] hover:bg-white/5' : 'border-slate-200 hover:bg-slate-50'"
             >
               Hủy
             </button>

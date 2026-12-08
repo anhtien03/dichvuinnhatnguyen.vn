@@ -258,7 +258,11 @@
         class="relative w-full max-w-lg rounded-3xl border shadow-2xl p-6 space-y-4"
         :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
       >
-        <button @click="isModalOpen = false" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white">
+        <button
+          @click="isModalOpen = false"
+          class="absolute top-4 right-4 p-1.5 rounded-lg transition-colors cursor-pointer"
+          :class="isDarkMode ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-100'"
+        >
           <X class="w-5 h-5" />
         </button>
 
@@ -369,15 +373,15 @@
             <button
               type="button"
               @click="isModalOpen = false"
-              class="px-4 py-2 rounded-xl text-xs border"
-              :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-200'"
+              class="px-4 py-2 rounded-xl text-xs border cursor-pointer"
+              :class="isDarkMode ? 'border-[#2E3A47] hover:bg-white/5' : 'border-slate-200 hover:bg-slate-50'"
             >
               Hủy
             </button>
             <button
               type="submit"
-              class="px-5 py-2 rounded-xl text-xs font-bold text-slate-950"
-              :class="entryForm.type === 'receipt' ? 'bg-emerald-400 hover:bg-emerald-300' : 'bg-rose-400 hover:bg-rose-300 text-white'"
+              class="px-5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors"
+              :class="entryForm.type === 'receipt' ? 'bg-emerald-500 hover:bg-emerald-600 text-white' : 'bg-rose-500 hover:bg-rose-600 text-white'"
             >
               Lưu Phiếu
             </button>
