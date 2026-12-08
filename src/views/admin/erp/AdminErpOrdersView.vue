@@ -984,13 +984,26 @@
                 </option>
                 <option value="custom">Chọn tháng khác...</option>
               </select>
-              <input
-                v-if="paymentForm.profit_mode === 'custom'"
-                v-model="paymentForm.custom_profit_period"
-                type="month"
-                class="mt-2 w-full text-xs font-bold rounded-xl px-3 py-2 border"
-                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
-              />
+              <div v-if="paymentForm.profit_mode === 'custom'" class="mt-2 grid grid-cols-2 gap-2">
+                <select
+                  v-model="paymentForm.custom_profit_month"
+                  class="w-full text-xs font-bold rounded-xl px-3 py-2 border"
+                  :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
+                >
+                  <option v-for="m in 12" :key="m" :value="String(m).padStart(2, '0')">
+                    Tháng {{ m }}
+                  </option>
+                </select>
+                <select
+                  v-model="paymentForm.custom_profit_year"
+                  class="w-full text-xs font-bold rounded-xl px-3 py-2 border"
+                  :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-900'"
+                >
+                  <option v-for="y in profitYearOptions" :key="y" :value="String(y)">
+                    Năm {{ y }}
+                  </option>
+                </select>
+              </div>
             </div>
 
             <div>
@@ -1143,11 +1156,15 @@ const qrData = reactive({
 // Payment Modal State
 const isPaymentModalOpen = ref(false)
 const currentPaymentOrder = ref(null)
+const currentYearNow = new Date().getFullYear()
+const profitYearOptions = [currentYearNow - 1, currentYearNow, currentYearNow + 1, currentYearNow + 2]
+
 const paymentForm = reactive({
   amount: 0,
   paid_at: new Date().toISOString().substring(0, 10),
   profit_mode: 'auto_paid_month',
-  custom_profit_period: '',
+  custom_profit_month: String(new Date().getMonth() + 1).padStart(2, '0'),
+  custom_profit_year: String(currentYearNow),
   payment_method: 'bank_acb',
   note: ''
 })
@@ -1669,15 +1686,19 @@ function openPaymentModal(order) {
   paymentForm.paid_at = new Date().toISOString().substring(0, 10)
   if (order.profit_period) {
     const orderMonth = order.created_at ? order.created_at.substring(0, 7) : ''
+    const [py, pm] = order.profit_period.split('-')
+    paymentForm.custom_profit_year = py || String(currentYearNow)
+    paymentForm.custom_profit_month = pm || String(new Date().getMonth() + 1).padStart(2, '0')
     if (order.profit_period === orderMonth) {
       paymentForm.profit_mode = 'order_month'
     } else {
       paymentForm.profit_mode = 'custom'
-      paymentForm.custom_profit_period = order.profit_period
     }
   } else {
     paymentForm.profit_mode = 'auto_paid_month'
-    paymentForm.custom_profit_period = paymentForm.paid_at.substring(0, 7)
+    const [py, pm] = paymentForm.paid_at.split('-')
+    paymentForm.custom_profit_year = py || String(currentYearNow)
+    paymentForm.custom_profit_month = pm || String(new Date().getMonth() + 1).padStart(2, '0')
   }
   paymentForm.payment_method = 'bank_acb'
   paymentForm.note = 'Thanh toán tiền hàng'
@@ -1694,8 +1715,8 @@ async function submitPayment() {
       resolvedProfitPeriod = currentPaymentOrder.value.created_at
         ? currentPaymentOrder.value.created_at.substring(0, 7)
         : null
-    } else if (paymentForm.profit_mode === 'custom' && paymentForm.custom_profit_period) {
-      resolvedProfitPeriod = paymentForm.custom_profit_period
+    } else if (paymentForm.profit_mode === 'custom' && paymentForm.custom_profit_year && paymentForm.custom_profit_month) {
+      resolvedProfitPeriod = `${paymentForm.custom_profit_year}-${paymentForm.custom_profit_month}`
     }
 
     const payload = {

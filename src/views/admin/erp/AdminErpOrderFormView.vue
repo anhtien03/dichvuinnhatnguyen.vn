@@ -199,18 +199,36 @@
               <button
                 v-if="orderForm.profit_period"
                 type="button"
-                @click="orderForm.profit_period = ''"
+                @click="clearProfitPeriod"
                 class="text-[10px] font-bold text-amber-500 hover:underline cursor-pointer"
               >
                 Đặt lại tự động
               </button>
             </label>
-            <input
-              v-model="orderForm.profit_period"
-              type="month"
-              class="w-full text-xs rounded-xl px-3 py-2.5 border font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
-              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
-            />
+            <div class="grid grid-cols-2 gap-2">
+              <select
+                v-model="profitMonthSelect"
+                @change="syncProfitPeriod"
+                class="w-full text-xs rounded-xl px-3 py-2.5 border font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+              >
+                <option value="">Tự động theo ngày trả đủ</option>
+                <option v-for="m in 12" :key="m" :value="String(m).padStart(2, '0')">
+                  Tháng {{ m }}
+                </option>
+              </select>
+              <select
+                v-model="profitYearSelect"
+                :disabled="!profitMonthSelect"
+                @change="syncProfitPeriod"
+                class="w-full text-xs rounded-xl px-3 py-2.5 border font-semibold transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold disabled:opacity-50"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+              >
+                <option v-for="y in profitYearOptions" :key="y" :value="String(y)">
+                  Năm {{ y }}
+                </option>
+              </select>
+            </div>
             <p class="text-[10px] text-slate-400 mt-1">
               Để trống = tự động tính lợi nhuận vào tháng khách thanh toán hết 100% (VD: đơn 30/11 trả đủ 08/12 → tính vào tháng 12). Chỉ chọn khi muốn ép đơn vào 1 tháng cố định.
             </p>
@@ -831,6 +849,22 @@ const isCopied = ref(false)
 
 const suppliers = ref([])
 
+const currentYearNow = new Date().getFullYear()
+const profitYearOptions = [currentYearNow - 1, currentYearNow, currentYearNow + 1, currentYearNow + 2]
+const profitMonthSelect = ref('')
+const profitYearSelect = ref(String(currentYearNow))
+
+function syncProfitPeriod() {
+  orderForm.profit_period = profitMonthSelect.value
+    ? `${profitYearSelect.value}-${profitMonthSelect.value}`
+    : ''
+}
+
+function clearProfitPeriod() {
+  profitMonthSelect.value = ''
+  orderForm.profit_period = ''
+}
+
 // Form State
 const orderForm = reactive({
   customer_phone: '',
@@ -1310,6 +1344,13 @@ async function loadOrderData(id) {
       orderForm.printer_name = order.printer_name || ''
       orderForm.order_date = order.created_at ? order.created_at.substring(0, 10) : new Date().toISOString().substring(0, 10)
       orderForm.profit_period = order.profit_period || ''
+      if (order.profit_period && order.profit_period.includes('-')) {
+        const [py, pm] = order.profit_period.split('-')
+        profitYearSelect.value = py
+        profitMonthSelect.value = pm
+      } else {
+        profitMonthSelect.value = ''
+      }
       orderForm.notes = order.notes || ''
       orderForm.discount = order.discount || 0
       orderForm.discount_mode = order.discount_mode || 'direct'
