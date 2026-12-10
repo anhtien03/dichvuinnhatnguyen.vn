@@ -790,8 +790,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, reactive, computed } from 'vue'
 import { Printer, Copy, Check, RotateCcw, Layers, FileText, Scissors } from 'lucide-vue-next'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
@@ -804,7 +803,6 @@ import {
 } from '../../utils/offsetPricing'
 
 const { isDarkMode } = useAdminTheme()
-const route = useRoute()
 
 const inputClass = computed(() =>
   isDarkMode.value
@@ -961,24 +959,4 @@ async function copyZaloQuote() {
     // ignore clipboard errors
   }
 }
-
-onMounted(() => {
-  const qW = Number(route.query.ktpW)
-  const qH = Number(route.query.ktpH)
-  if (qW > 0 && qH > 0) {
-    form.ktpW = qW
-    form.ktpH = qH
-    form.dieCutEnabled = true
-    if (route.query.bleed !== undefined && Number(route.query.bleed) >= 0) {
-      form.bleed = Number(route.query.bleed)
-    }
-    if (route.query.name) {
-      form.productName = String(route.query.name)
-    }
-    if (Number(route.query.pieces) === 2) {
-      form.qty = 2000
-    }
-    selectedOptionKey.value = null
-  }
-})
 </script>
