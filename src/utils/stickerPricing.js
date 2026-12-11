@@ -38,31 +38,22 @@ export const ADVANCED_STICKER_SHEETS = [
   { id: '32x33', label: '32x33', widthMm: 320, heightMm: 330, clickFactor: 1.2 }
 ]
 
-export const REGISTRATION_MARK_TYPES = [
-  { id: 'circle', label: 'Boong tròn Ø5mm', short: 'Tròn Ø5mm' },
-  { id: 'l_mark', label: 'Boong chữ L (5mm)', short: 'Chữ L 5mm' },
-  { id: 'square', label: 'Boong vuông 4mm', short: 'Vuông 4mm' }
-]
-
 export const CUTTER_MACHINE_PRESETS = {
   avitech: {
     id: 'avitech',
-    name: 'AVITECH (CameraCut)',
-    defaultRegMark: 'circle',
+    name: 'AVITECH',
     margins: { top: 8, bottom: 8, left: 8, right: 8 },
     dieCutRatePerSheet: 750
   },
   graphtec: {
     id: 'graphtec',
     name: 'GRAPHTEC',
-    defaultRegMark: 'l_mark',
     margins: { top: 22, bottom: 35, left: 20, right: 20 },
     dieCutRatePerSheet: 1200
   },
   custom: {
     id: 'custom',
     name: 'Tùy chỉnh',
-    defaultRegMark: 'circle',
     margins: { top: 8, bottom: 8, left: 8, right: 8 },
     dieCutRatePerSheet: 750
   }
