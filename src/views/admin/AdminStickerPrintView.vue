@@ -187,6 +187,23 @@
             </label>
           </div>
           <div class="pt-1">
+            <div class="font-bold mb-1.5" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">Kiểu boong (Mắt đọc / RegMark)</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="rm in REGISTRATION_MARK_TYPES"
+                :key="rm.id"
+                type="button"
+                @click="advForm.regMarkType = rm.id"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all"
+                :class="advForm.regMarkType === rm.id
+                  ? 'bg-orange-500 text-white border-orange-500 shadow-sm'
+                  : (isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-slate-300 hover:border-orange-500/50' : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-orange-400')"
+              >
+                {{ rm.label }}
+              </button>
+            </div>
+          </div>
+          <div class="pt-1">
             <label class="block font-bold mb-1" :class="isDarkMode ? 'text-slate-300' : 'text-slate-700'">Khoảng cách tem (mm)</label>
             <input v-model.number="advForm.gapMm" type="number" min="0" step="0.5" class="w-28 text-xs font-black rounded-xl px-3 py-2 border" :class="inputClass" />
           </div>
@@ -409,9 +426,25 @@
             <rect x="0" y="0" :width="advLayoutPreview.sheetW" :height="advLayoutPreview.sheetH" :fill="previewMode === 'cut' ? '#ffffff' : `url(#${svgUid}-liner)`" />
 
             <!-- 4 dấu mắt đọc máy bế (nằm trong lề máy) -->
-            <g fill="#0f172a">
+            <g v-if="advForm.regMarkType === 'circle'" fill="#0f172a">
+              <circle
+                v-for="(mk, i) in registrationMarks.circles"
+                :key="i"
+                :cx="mk.cx"
+                :cy="mk.cy"
+                :r="mk.r"
+              />
+            </g>
+            <g v-else-if="advForm.regMarkType === 'l_mark'" fill="none" stroke="#0f172a" stroke-width="0.9" stroke-linecap="square">
+              <path
+                v-for="(d, i) in registrationMarks.lPaths"
+                :key="i"
+                :d="d"
+              />
+            </g>
+            <g v-else fill="#0f172a">
               <rect
-                v-for="(mk, i) in registrationMarks"
+                v-for="(mk, i) in registrationMarks.squares"
                 :key="i"
                 :x="mk.x"
                 :y="mk.y"
@@ -484,7 +517,13 @@
         <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] text-slate-400 font-semibold">
           <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-dashed border-emerald-500"></span> Vùng bế an toàn</span>
           <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-[#ec008c]"></span> Đường bế (CutContour)</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 bg-slate-900"></span> Mắt đọc máy bế</span>
+          <span class="inline-flex items-center gap-1">
+            <span
+              class="inline-block w-2 h-2 bg-slate-900"
+              :class="advForm.regMarkType === 'circle' ? 'rounded-full' : (advForm.regMarkType === 'l_mark' ? 'bg-transparent border-l-2 border-t-2 border-slate-900' : '')"
+            ></span>
+            Mắt đọc: {{ activeRegMarkLabel }}
+          </span>
           <span>Khoảng cách tem: {{ advLayoutPreview.gap }} mm</span>
           <span>Lề cân đều 4 phía trong vùng bế</span>
         </div>
@@ -503,6 +542,7 @@ import { Sticker, Copy, Check, RotateCcw, Eye, ImageUp } from 'lucide-vue-next'
 import { useAdminTheme } from '../../composables/useAdminTheme'
 import {
   CUTTER_MACHINE_PRESETS,
+  REGISTRATION_MARK_TYPES,
   ADVANCED_DECAL_TYPES,
   ADVANCED_LAMINATION_TYPES,
   COMPLEX_SHAPE_TYPES,
@@ -539,6 +579,7 @@ function createDefaultAdvForm() {
     dieCut: true,
     sheetCut: false,
     machineId: 'avitech',
+    regMarkType: 'circle',
     gapMm: 2,
     marginTop: 8,
     marginBottom: 8,
@@ -579,21 +620,56 @@ const stickerPath = computed(() =>
   buildStickerShapePath(advForm.shape, advLayoutPreview.value.itemW, advLayoutPreview.value.itemH, advForm.complexType)
 )
 
-// Mắt đọc đặt giữa lề máy ở 4 góc
+const activeRegMarkLabel = computed(() => {
+  const found = REGISTRATION_MARK_TYPES.find(r => r.id === advForm.regMarkType)
+  return found ? found.label : 'Boong tròn Ø5mm'
+})
+
+// Mắt đọc đặt giữa lề máy ở 4 góc theo kiểu boong đã chọn
 const registrationMarks = computed(() => {
   const L = advLayoutPreview.value
-  const s = 3
-  const mx = m => Math.max(0.5, Math.min(m - s, m / 2 - s / 2))
-  const left = mx(L.margins.left)
-  const top = mx(L.margins.top)
-  const right = L.sheetW - mx(L.margins.right) - s
-  const bottom = L.sheetH - mx(L.margins.bottom) - s
-  return [
-    { x: left, y: top, s },
-    { x: right, y: top, s },
-    { x: left, y: bottom, s },
-    { x: right, y: bottom, s }
+  const centerIn = (m, half) => Math.max(half + 0.5, Math.min(m - half - 0.5, m / 2))
+
+  // Boong tròn Ø5mm (r = 2.5mm)
+  const r = 2.5
+  const cxL = centerIn(L.margins.left, r)
+  const cxR = L.sheetW - centerIn(L.margins.right, r)
+  const cyT = centerIn(L.margins.top, r)
+  const cyB = L.sheetH - centerIn(L.margins.bottom, r)
+  const circles = [
+    { cx: cxL, cy: cyT, r },
+    { cx: cxR, cy: cyT, r },
+    { cx: cxL, cy: cyB, r },
+    { cx: cxR, cy: cyB, r }
   ]
+
+  // Boong chữ L 5mm (4 góc hướng ra ngoài ôm vùng bế)
+  const len = 5
+  const lxL = Math.max(1, L.margins.left / 2 - len / 2)
+  const lxR = L.sheetW - Math.max(1, L.margins.right / 2 - len / 2)
+  const lyT = Math.max(1, L.margins.top / 2 - len / 2)
+  const lyB = L.sheetH - Math.max(1, L.margins.bottom / 2 - len / 2)
+  const lPaths = [
+    `M ${lxL} ${lyT + len} L ${lxL} ${lyT} L ${lxL + len} ${lyT}`,
+    `M ${lxR - len} ${lyT} L ${lxR} ${lyT} L ${lxR} ${lyT + len}`,
+    `M ${lxL} ${lyB - len} L ${lxL} ${lyB} L ${lxL + len} ${lyB}`,
+    `M ${lxR - len} ${lyB} L ${lxR} ${lyB} L ${lxR} ${lyB - len}`
+  ]
+
+  // Boong vuông 4mm
+  const s = 4
+  const sqL = centerIn(L.margins.left, s / 2) - s / 2
+  const sqR = L.sheetW - centerIn(L.margins.right, s / 2) - s / 2
+  const sqT = centerIn(L.margins.top, s / 2) - s / 2
+  const sqB = L.sheetH - centerIn(L.margins.bottom, s / 2) - s / 2
+  const squares = [
+    { x: sqL, y: sqT, s },
+    { x: sqR, y: sqT, s },
+    { x: sqL, y: sqB, s },
+    { x: sqR, y: sqB, s }
+  ]
+
+  return { circles, lPaths, squares }
 })
 
 function onArtworkChange(e) {
@@ -636,6 +712,9 @@ function onCutterMachineChange() {
   advForm.marginBottom = preset.margins.bottom
   advForm.marginLeft = preset.margins.left
   advForm.marginRight = preset.margins.right
+  if (preset.defaultRegMark) {
+    advForm.regMarkType = preset.defaultRegMark
+  }
 }
 
 function resetForm() {
