@@ -123,6 +123,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/admin/erp/orders/{id}', [ErpOrderController::class, 'destroy'])->middleware('permission:orders.delete');
         Route::post('/admin/erp/orders/{id}/stage', [ErpOrderController::class, 'updateStage'])->middleware('permission:orders.stage');
         Route::post('/admin/erp/orders/{id}/payments', [ErpOrderController::class, 'addPayment'])->middleware('permission:orders.payment');
+        Route::put('/admin/erp/order-payments/{paymentId}', [ErpOrderController::class, 'updatePayment'])->middleware('permission:orders.payment');
+        Route::delete('/admin/erp/order-payments/{paymentId}', [ErpOrderController::class, 'deletePayment'])->middleware('permission:orders.payment');
         Route::post('/admin/erp/orders/{id}/request-delete', [ErpOrderController::class, 'requestDelete'])->middleware('permission:orders.delete');
         Route::get('/admin/erp/orders/{id}/vietqr', [ErpOrderController::class, 'vietQR'])->middleware('permission:orders.view');
 
@@ -144,6 +146,8 @@ Route::prefix('v1')->group(function () {
         Route::put('/admin/erp/suppliers/{id}', [ErpSupplierController::class, 'update'])->middleware('permission:suppliers.manage');
         Route::delete('/admin/erp/suppliers/{id}', [ErpSupplierController::class, 'destroy'])->middleware('permission:suppliers.manage');
         Route::post('/admin/erp/suppliers/{id}/payments', [ErpSupplierController::class, 'recordPayment'])->middleware('permission:suppliers.manage');
+        Route::put('/admin/erp/supplier-payments/{paymentId}', [ErpSupplierController::class, 'updatePayment'])->middleware('permission:suppliers.manage');
+        Route::delete('/admin/erp/supplier-payments/{paymentId}', [ErpSupplierController::class, 'deletePayment'])->middleware('permission:suppliers.manage');
 
         // ERP - Cashbook
         Route::get('/admin/erp/cashbook', [ErpCashbookController::class, 'index'])->middleware('permission:cashbook.view');

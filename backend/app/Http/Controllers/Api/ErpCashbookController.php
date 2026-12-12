@@ -277,15 +277,21 @@ class ErpCashbookController extends Controller
             ->get();
 
         foreach ($orderPayments as $p) {
+            $paidAt = $p->paid_at ?: $p->created_at;
             $items[] = [
                 'id' => 'op_' . $p->id,
+                'raw_id' => $p->id,
                 'source' => 'order_payment',
                 'source_label' => 'Thu đơn hàng',
                 'direction' => 'in',
                 'amount' => (float) $p->amount,
-                'date' => $p->paid_at ? $p->paid_at->format('Y-m-d H:i') : $p->created_at->format('Y-m-d H:i'),
+                'payment_method' => $p->payment_method ?: $method,
+                'funding_owner' => $p->funding_owner ?: 'company',
+                'date' => $paidAt->format('Y-m-d H:i'),
+                'date_iso' => $paidAt->format('Y-m-d'),
                 'title' => 'Đơn ' . ($p->order->code ?? '#' . $p->order_id) . ($p->order->customer_name ? ' — ' . $p->order->customer_name : ''),
                 'note' => $p->note ?: 'Thanh toán đơn hàng',
+                'raw_note' => $p->note ?? '',
                 'order_id' => $p->order_id,
             ];
         }
@@ -297,15 +303,21 @@ class ErpCashbookController extends Controller
             ->get();
 
         foreach ($supplierPayments as $sp) {
+            $paidAt = $sp->paid_at ?: $sp->created_at;
             $items[] = [
                 'id' => 'sp_' . $sp->id,
+                'raw_id' => $sp->id,
                 'source' => 'supplier_payment',
                 'source_label' => 'Trả xưởng',
                 'direction' => 'out',
                 'amount' => (float) $sp->amount,
-                'date' => $sp->paid_at ? $sp->paid_at->format('Y-m-d H:i') : $sp->created_at->format('Y-m-d H:i'),
+                'payment_method' => $sp->payment_method ?: $method,
+                'funding_owner' => $sp->funding_owner ?: 'company',
+                'date' => $paidAt->format('Y-m-d H:i'),
+                'date_iso' => $paidAt->format('Y-m-d'),
                 'title' => 'Trả xưởng: ' . ($sp->supplier->name ?? '#' . $sp->supplier_id),
                 'note' => $sp->note ?: 'Thanh toán công nợ xưởng',
+                'raw_note' => $sp->note ?? '',
                 'order_id' => null,
             ];
         }
@@ -316,20 +328,36 @@ class ErpCashbookController extends Controller
             ->get();
 
         foreach ($cashbookEntries as $cb) {
+            $entryDateStr = $cb->entry_date ? \Carbon\Carbon::parse($cb->entry_date)->format('Y-m-d') : $cb->created_at->format('Y-m-d');
             $items[] = [
                 'id' => 'cb_' . $cb->id,
+                'raw_id' => $cb->id,
                 'source' => 'cashbook',
                 'source_label' => $cb->type === 'receipt' ? 'Phiếu thu' : 'Phiếu chi',
                 'direction' => $cb->type === 'receipt' ? 'in' : 'out',
                 'amount' => (float) $cb->amount,
-                'date' => $cb->entry_date ? \Carbon\Carbon::parse($cb->entry_date)->format('Y-m-d') : $cb->created_at->format('Y-m-d'),
+                'payment_method' => $cb->payment_method ?: $method,
+                'funding_owner' => $cb->funding_owner ?: 'company',
+                'date' => $entryDateStr,
+                'date_iso' => $entryDateStr,
                 'title' => $cb->description . ($cb->order ? ' (Đơn ' . $cb->order->code . ')' : ''),
                 'note' => $cb->payer_recipient ?: $cb->category,
+                'raw_note' => $cb->description ?? '',
                 'order_id' => $cb->order_id,
             ];
         }
 
         usort($items, fn($a, $b) => strcmp($b['date'], $a['date']));
+
+        $totalIn = 0.0;
+        $totalOut = 0.0;
+        foreach ($items as $it) {
+            if ($it['direction'] === 'in') {
+                $totalIn += $it['amount'];
+            } else {
+                $totalOut += $it['amount'];
+            }
+        }
 
         return response()->json([
             'status' => 'success',
@@ -338,6 +366,11 @@ class ErpCashbookController extends Controller
                 'account' => $this->accountCatalog()[$method] ?? ['label' => $method, 'short_label' => $method],
                 'from_date' => $fromDate,
                 'to_date' => $toDate,
+                'summary' => [
+                    'total_in' => $totalIn,
+                    'total_out' => $totalOut,
+                    'net_balance' => $totalIn - $totalOut,
+                ],
                 'items' => $items,
             ]
         ]);

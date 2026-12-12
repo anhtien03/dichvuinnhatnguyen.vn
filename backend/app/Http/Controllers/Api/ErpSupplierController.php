@@ -241,5 +241,47 @@ class ErpSupplierController extends Controller
         ]);
         });
     }
+
+    public function updatePayment(Request $request, $paymentId)
+    {
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'payment_method' => 'required|string|in:bank_acb,bank_mb,bank_minh_nguyen,bank_truong_hung,cash,other',
+            'funding_owner' => 'nullable|string|in:company,truong_hung,minh_nguyen',
+            'note' => 'nullable|string',
+            'paid_at' => 'nullable|date',
+        ]);
+
+        $payment = ErpSupplierPayment::findOrFail($paymentId);
+        $payment->amount = $validated['amount'];
+        $payment->payment_method = $validated['payment_method'];
+        if (array_key_exists('funding_owner', $validated) && $validated['funding_owner']) {
+            $payment->funding_owner = $validated['funding_owner'];
+        }
+        if (array_key_exists('note', $validated)) {
+            $payment->note = $validated['note'];
+        }
+        if (!empty($validated['paid_at'])) {
+            $payment->paid_at = $validated['paid_at'];
+        }
+        $payment->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Đã cập nhật đợt thanh toán xưởng',
+            'data' => $payment
+        ]);
+    }
+
+    public function deletePayment($paymentId)
+    {
+        $payment = ErpSupplierPayment::findOrFail($paymentId);
+        $payment->delete();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Đã xóa đợt thanh toán xưởng và khôi phục công nợ'
+        ]);
+    }
 }
 

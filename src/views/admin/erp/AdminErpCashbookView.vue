@@ -111,6 +111,7 @@
       :accounts="stats.accounts"
       :from-date="stats.from_date || fromDate"
       :to-date="stats.to_date || toDate"
+      @changed="applyPeriodFilter"
     />
 
     <!-- Filters Row -->

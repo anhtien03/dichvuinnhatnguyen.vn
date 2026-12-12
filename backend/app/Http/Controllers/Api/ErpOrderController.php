@@ -677,6 +677,77 @@ class ErpOrderController extends Controller
         });
     }
 
+    private function syncOrderPaymentStatus(ErpOrder $order): void
+    {
+        $newPaidTotal = (float) $order->payments()->sum('amount');
+        $order->paid_amount = $newPaidTotal;
+        if ($newPaidTotal >= $order->total_amount && $order->total_amount > 0) {
+            $order->payment_status = 'paid';
+            $latestPaidAt = $order->payments()->max('paid_at');
+            $order->paid_full_at = $latestPaidAt ? \Carbon\Carbon::parse($latestPaidAt) : now();
+        } elseif ($newPaidTotal > 0) {
+            $order->payment_status = 'partial';
+            $order->paid_full_at = null;
+        } else {
+            $order->payment_status = 'unpaid';
+            $order->paid_full_at = null;
+        }
+        $order->save();
+    }
+
+    public function updatePayment(Request $request, $paymentId)
+    {
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:1',
+            'payment_method' => 'required|string|in:bank_acb,bank_mb,bank_minh_nguyen,bank_truong_hung,cash,other',
+            'funding_owner' => 'nullable|string|in:company,truong_hung,minh_nguyen',
+            'note' => 'nullable|string',
+            'paid_at' => 'nullable|date',
+        ]);
+
+        return DB::transaction(function () use ($paymentId, $validated) {
+            $payment = ErpOrderPayment::findOrFail($paymentId);
+            $order = ErpOrder::whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
+
+            $payment->amount = $validated['amount'];
+            $payment->payment_method = $validated['payment_method'];
+            if (array_key_exists('funding_owner', $validated) && $validated['funding_owner']) {
+                $payment->funding_owner = $validated['funding_owner'];
+            }
+            if (array_key_exists('note', $validated)) {
+                $payment->note = $validated['note'];
+            }
+            if (!empty($validated['paid_at'])) {
+                $payment->paid_at = $validated['paid_at'];
+            }
+            $payment->save();
+
+            $this->syncOrderPaymentStatus($order);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Đã cập nhật đợt thanh toán đơn hàng',
+                'data' => $payment
+            ]);
+        });
+    }
+
+    public function deletePayment($paymentId)
+    {
+        return DB::transaction(function () use ($paymentId) {
+            $payment = ErpOrderPayment::findOrFail($paymentId);
+            $order = ErpOrder::whereKey($payment->order_id)->lockForUpdate()->firstOrFail();
+
+            $payment->delete();
+            $this->syncOrderPaymentStatus($order);
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Đã xóa đợt thanh toán và cập nhật lại công nợ đơn hàng'
+            ]);
+        });
+    }
+
     public function requestDelete(Request $request, $id)
     {
         $order = ErpOrder::findOrFail($id);

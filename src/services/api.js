@@ -426,6 +426,8 @@ if (typeof performance !== 'undefined' && typeof performance.getEntriesByType ==
       deleteErpOrder: (id) => apiRequest(`/admin/erp/orders/${id}`, { method: 'DELETE' }),
       updateErpOrderStage: (id, stage) => apiRequest(`/admin/erp/orders/${id}/stage`, { method: 'POST', body: { stage } }),
       addErpOrderPayment: (id, data, key) => apiRequest(`/admin/erp/orders/${id}/payments`, { method: 'POST', body: data, headers: key ? { 'Idempotency-Key': key } : {} }),
+      updateErpOrderPayment: (paymentId, data) => apiRequest(`/admin/erp/order-payments/${paymentId}`, { method: 'PUT', body: data }),
+      deleteErpOrderPayment: (paymentId) => apiRequest(`/admin/erp/order-payments/${paymentId}`, { method: 'DELETE' }),
       requestErpOrderDelete: (id, reason) => apiRequest(`/admin/erp/orders/${id}/request-delete`, { method: 'POST', body: { reason } }),
       getErpOrderVietQR: (id, bank = 'acb') => apiRequest(`/admin/erp/orders/${id}/vietqr?bank=${bank}`),
 
@@ -456,6 +458,8 @@ if (typeof performance !== 'undefined' && typeof performance.getEntriesByType ==
       updateErpSupplier: (id, data) => apiRequest(`/admin/erp/suppliers/${id}`, { method: 'PUT', body: data }),
       deleteErpSupplier: (id) => apiRequest(`/admin/erp/suppliers/${id}`, { method: 'DELETE' }),
       payErpSupplier: (id, data) => apiRequest(`/admin/erp/suppliers/${id}/payments`, { method: 'POST', body: data }),
+      updateErpSupplierPayment: (paymentId, data) => apiRequest(`/admin/erp/supplier-payments/${paymentId}`, { method: 'PUT', body: data }),
+      deleteErpSupplierPayment: (paymentId) => apiRequest(`/admin/erp/supplier-payments/${paymentId}`, { method: 'DELETE' }),
 
       // ERP - Cashbook
       getErpCashbook: (params = {}) => {

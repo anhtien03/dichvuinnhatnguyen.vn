@@ -201,6 +201,7 @@
       :accounts="accountStats"
       :from-date="fromDate"
       :to-date="toDate"
+      @changed="() => { fetchProfitSharing(); fetchDashboard() }"
     />
 
     <!-- Orders Breakdown Counted in This Period -->
