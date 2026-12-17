@@ -52,7 +52,7 @@
           <Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             v-model="searchQuery"
-            @keydown.enter="fetchOrders"
+            @keydown.enter="applyFilters"
             type="text"
             placeholder="Tìm theo Mã đơn, Tên khách, SĐT..."
             class="w-full text-xs rounded-xl pl-9 pr-3 py-2 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
@@ -63,7 +63,7 @@
         <div class="sm:col-span-3">
           <select
             v-model="paymentStatusFilter"
-            @change="fetchOrders"
+            @change="applyFilters"
             class="w-full text-xs rounded-xl px-3 py-2 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
           >
@@ -76,18 +76,92 @@
 
         <div class="sm:col-span-4 flex items-center justify-end gap-2">
           <button
-            @click="fetchOrders"
-            class="px-4 py-2 rounded-xl text-xs font-bold transition-all border"
+            @click="applyFilters"
+            class="px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer"
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white hover:bg-[#333A48]' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'"
           >
             Tìm kiếm
           </button>
           <button
             @click="resetFilter"
-            class="px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-white transition-all"
+            class="px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-white transition-all cursor-pointer"
           >
             Làm mới
           </button>
+        </div>
+      </div>
+
+      <!-- Date / Month / Year Filter Row -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 mr-1">
+            <Calendar class="w-3.5 h-3.5 text-brand-gold" />
+            <span>Thời gian:</span>
+          </span>
+          <button
+            v-for="preset in [
+              { id: '', label: 'Tất cả' },
+              { id: 'today', label: 'Hôm nay' },
+              { id: 'this_month', label: 'Tháng này' },
+              { id: 'last_month', label: 'Tháng trước' },
+              { id: 'this_year', label: 'Năm nay' }
+            ]"
+            :key="preset.id || 'all'"
+            type="button"
+            @click="applyDatePreset(preset.id)"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
+            :class="datePreset === preset.id && (preset.id !== '' || (!fromDate && !toDate))
+              ? 'bg-brand-gold text-slate-950 font-bold shadow-xs'
+              : (isDarkMode ? 'bg-[#24303F] text-slate-300 hover:text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')"
+          >
+            {{ preset.label }}
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select
+            v-model="selectedMonth"
+            @change="onMonthYearChange"
+            aria-label="Lọc theo tháng"
+            class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+          >
+            <option value="">Tất cả tháng</option>
+            <option v-for="m in 12" :key="m" :value="String(m)">Tháng {{ m }}</option>
+          </select>
+
+          <select
+            v-model="selectedYear"
+            @change="onMonthYearChange"
+            aria-label="Lọc theo năm"
+            class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+          >
+            <option value="">Tất cả năm</option>
+            <option v-for="y in availableYears" :key="y" :value="String(y)">Năm {{ y }}</option>
+          </select>
+
+          <div class="flex items-center gap-1.5">
+            <input
+              v-model="fromDate"
+              @change="onManualDateChange"
+              type="date"
+              aria-label="Từ ngày"
+              title="Từ ngày"
+              class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+            />
+            <span class="text-xs text-slate-400">–</span>
+            <input
+              v-model="toDate"
+              @change="onManualDateChange"
+              type="date"
+              aria-label="Đến ngày"
+              title="Đến ngày"
+              class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -1075,7 +1149,8 @@ import {
   Copy,
   Check,
   Sparkles,
-  Calculator
+  Calculator,
+  Calendar
 } from 'lucide-vue-next'
 import { api } from '../../../services/api'
 import { useAdminTheme } from '../../../composables/useAdminTheme'
@@ -1115,7 +1190,21 @@ const isLoading = ref(false)
 const currentStage = ref('')
 const searchQuery = ref('')
 const paymentStatusFilter = ref('')
+const fromDate = ref('')
+const toDate = ref('')
+const selectedMonth = ref('')
+const selectedYear = ref('')
+const datePreset = ref('')
 const currentPage = ref(1)
+
+const availableYears = computed(() => {
+  const maxYear = Math.max(2027, new Date().getFullYear() + 1)
+  const years = []
+  for (let y = maxYear; y >= 2024; y--) {
+    years.push(y)
+  }
+  return years
+})
 const totalPages = ref(1)
 const totalItems = ref(0)
 
@@ -1444,6 +1533,8 @@ async function fetchOrders() {
     if (currentStage.value) params.production_stage = currentStage.value
     if (searchQuery.value.trim()) params.search = searchQuery.value.trim()
     if (paymentStatusFilter.value) params.payment_status = paymentStatusFilter.value
+    if (fromDate.value) params.from_date = fromDate.value
+    if (toDate.value) params.to_date = toDate.value
 
     const res = await api.getErpOrders(params)
     if (res.data) {
@@ -1470,6 +1561,87 @@ async function fetchSuppliers() {
   }
 }
 
+function formatYmd(dateObj) {
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const d = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function applyFilters() {
+  currentPage.value = 1
+  fetchOrders()
+}
+
+function applyDatePreset(preset) {
+  datePreset.value = preset
+  const now = new Date()
+  if (preset === 'today') {
+    const today = formatYmd(now)
+    fromDate.value = today
+    toDate.value = today
+    selectedYear.value = String(now.getFullYear())
+    selectedMonth.value = String(now.getMonth() + 1)
+  } else if (preset === 'this_month') {
+    const y = now.getFullYear()
+    const m = now.getMonth() + 1
+    fromDate.value = formatYmd(new Date(y, m - 1, 1))
+    toDate.value = formatYmd(new Date(y, m, 0))
+    selectedYear.value = String(y)
+    selectedMonth.value = String(m)
+  } else if (preset === 'last_month') {
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const y = prev.getFullYear()
+    const m = prev.getMonth() + 1
+    fromDate.value = formatYmd(new Date(y, m - 1, 1))
+    toDate.value = formatYmd(new Date(y, m, 0))
+    selectedYear.value = String(y)
+    selectedMonth.value = String(m)
+  } else if (preset === 'this_year') {
+    const y = now.getFullYear()
+    fromDate.value = `${y}-01-01`
+    toDate.value = `${y}-12-31`
+    selectedYear.value = String(y)
+    selectedMonth.value = ''
+  } else {
+    fromDate.value = ''
+    toDate.value = ''
+    selectedYear.value = ''
+    selectedMonth.value = ''
+  }
+  currentPage.value = 1
+  fetchOrders()
+}
+
+function onMonthYearChange() {
+  datePreset.value = ''
+  if (selectedMonth.value && !selectedYear.value) {
+    selectedYear.value = String(new Date().getFullYear())
+  }
+  if (selectedYear.value && selectedMonth.value) {
+    const y = Number(selectedYear.value)
+    const m = Number(selectedMonth.value)
+    fromDate.value = formatYmd(new Date(y, m - 1, 1))
+    toDate.value = formatYmd(new Date(y, m, 0))
+  } else if (selectedYear.value) {
+    fromDate.value = `${selectedYear.value}-01-01`
+    toDate.value = `${selectedYear.value}-12-31`
+  } else {
+    fromDate.value = ''
+    toDate.value = ''
+  }
+  currentPage.value = 1
+  fetchOrders()
+}
+
+function onManualDateChange() {
+  datePreset.value = ''
+  selectedMonth.value = ''
+  selectedYear.value = ''
+  currentPage.value = 1
+  fetchOrders()
+}
+
 function selectStage(stg) {
   currentStage.value = stg
   currentPage.value = 1
@@ -1480,6 +1652,11 @@ function resetFilter() {
   currentStage.value = ''
   searchQuery.value = ''
   paymentStatusFilter.value = ''
+  fromDate.value = ''
+  toDate.value = ''
+  selectedMonth.value = ''
+  selectedYear.value = ''
+  datePreset.value = ''
   currentPage.value = 1
   fetchOrders()
 }
