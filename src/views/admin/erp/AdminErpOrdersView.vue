@@ -46,79 +46,49 @@
         </button>
       </div>
 
-      <!-- Search & Status Filter Row -->
-      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-3 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
-        <div class="sm:col-span-5 relative">
-          <Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <!-- Compact Search, Status & Date Filter Bar -->
+      <div class="flex flex-wrap items-center gap-2 pt-3 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
+        <div class="relative flex-1 min-w-[190px]">
+          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             v-model="searchQuery"
             @keydown.enter="applyFilters"
             type="text"
-            placeholder="Tìm theo Mã đơn, Tên khách, SĐT..."
-            class="w-full text-xs rounded-xl pl-9 pr-3 py-2 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            placeholder="Tìm Mã đơn, Tên khách, SĐT..."
+            class="w-full text-xs rounded-xl pl-8 pr-3 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
           />
         </div>
 
-        <div class="sm:col-span-3">
+        <select
+          v-model="paymentStatusFilter"
+          @change="applyFilters"
+          aria-label="Trạng thái thanh toán"
+          class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+          :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+        >
+          <option value="">Trạng thái tiền: Tất cả</option>
+          <option value="unpaid">Chưa thanh toán</option>
+          <option value="partial">Đã cọc 1 phần</option>
+          <option value="paid">Đã thanh toán đủ</option>
+        </select>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <Calendar class="w-3.5 h-3.5 text-brand-gold shrink-0" />
           <select
-            v-model="paymentStatusFilter"
-            @change="applyFilters"
-            class="w-full text-xs rounded-xl px-3 py-2 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            v-model="datePreset"
+            @change="applyDatePreset(datePreset)"
+            aria-label="Mốc thời gian nhanh"
+            class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
           >
-            <option value="">Tất cả trạng thái tiền</option>
-            <option value="unpaid">Chưa thanh toán</option>
-            <option value="partial">Đã cọc 1 phần</option>
-            <option value="paid">Đã thanh toán đủ</option>
+            <option value="">Thời gian: Tất cả</option>
+            <option value="today">Hôm nay</option>
+            <option value="this_month">Tháng này</option>
+            <option value="last_month">Tháng trước</option>
+            <option value="this_year">Năm nay</option>
           </select>
-        </div>
 
-        <div class="sm:col-span-4 flex items-center justify-end gap-2">
-          <button
-            @click="applyFilters"
-            class="px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer"
-            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white hover:bg-[#333A48]' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'"
-          >
-            Tìm kiếm
-          </button>
-          <button
-            @click="resetFilter"
-            class="px-3 py-2 rounded-xl text-xs text-slate-400 hover:text-white transition-all cursor-pointer"
-          >
-            Làm mới
-          </button>
-        </div>
-      </div>
-
-      <!-- Date / Month / Year Filter Row -->
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 mr-1">
-            <Calendar class="w-3.5 h-3.5 text-brand-gold" />
-            <span>Thời gian:</span>
-          </span>
-          <button
-            v-for="preset in [
-              { id: '', label: 'Tất cả' },
-              { id: 'today', label: 'Hôm nay' },
-              { id: 'this_month', label: 'Tháng này' },
-              { id: 'last_month', label: 'Tháng trước' },
-              { id: 'this_year', label: 'Năm nay' }
-            ]"
-            :key="preset.id || 'all'"
-            type="button"
-            @click="applyDatePreset(preset.id)"
-            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer"
-            :class="datePreset === preset.id && (preset.id !== '' || (!fromDate && !toDate))
-              ? 'bg-brand-gold text-slate-950 font-bold shadow-xs'
-              : (isDarkMode ? 'bg-[#24303F] text-slate-300 hover:text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200')"
-          >
-            {{ preset.label }}
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
           <select
             v-model="selectedMonth"
             @change="onMonthYearChange"
@@ -138,30 +108,44 @@
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
           >
             <option value="">Tất cả năm</option>
-            <option v-for="y in availableYears" :key="y" :value="String(y)">Năm {{ y }}</option>
+            <option v-for="y in availableYears" :key="y" :value="String(y)">{{ y }}</option>
           </select>
 
-          <div class="flex items-center gap-1.5">
-            <input
-              v-model="fromDate"
-              @change="onManualDateChange"
-              type="date"
-              aria-label="Từ ngày"
-              title="Từ ngày"
-              class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
-              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
-            />
-            <span class="text-xs text-slate-400">–</span>
-            <input
-              v-model="toDate"
-              @change="onManualDateChange"
-              type="date"
-              aria-label="Đến ngày"
-              title="Đến ngày"
-              class="text-xs rounded-xl px-2.5 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
-              :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
-            />
-          </div>
+          <input
+            v-model="fromDate"
+            @change="onManualDateChange"
+            type="date"
+            aria-label="Từ ngày"
+            title="Từ ngày"
+            class="text-xs rounded-xl px-2 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+          />
+          <span class="text-xs text-slate-400">–</span>
+          <input
+            v-model="toDate"
+            @change="onManualDateChange"
+            type="date"
+            aria-label="Đến ngày"
+            title="Đến ngày"
+            class="text-xs rounded-xl px-2 py-1.5 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
+            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
+          />
+        </div>
+
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button
+            @click="applyFilters"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border cursor-pointer"
+            :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white hover:bg-[#333A48]' : 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200'"
+          >
+            Tìm
+          </button>
+          <button
+            @click="resetFilter"
+            class="px-2.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-white transition-all cursor-pointer"
+          >
+            Làm mới
+          </button>
         </div>
       </div>
     </div>
