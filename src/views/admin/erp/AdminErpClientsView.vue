@@ -65,7 +65,7 @@
             v-model="searchQuery"
             @keydown.enter="fetchCustomers"
             type="text"
-            placeholder="Tìm theo tên khách, số điện thoại, công ty..."
+            placeholder="Tìm theo tên khách, SĐT, email, CCCD, công ty..."
             class="w-full text-xs rounded-xl pl-9 pr-3 py-2 border transition-all focus:outline-none focus:ring-1 focus:ring-brand-gold"
             :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200 text-slate-800'"
           />
@@ -127,11 +127,13 @@
               >
                 <td class="py-3.5 px-4 font-bold">
                   <div>{{ c.name }}</div>
+                  <div v-if="c.email" class="text-[10px] text-sky-400 font-normal truncate max-w-xs">{{ c.email }}</div>
                   <div class="text-[10px] text-slate-400 font-normal truncate max-w-xs">{{ c.address }}</div>
                 </td>
 
                 <td class="py-3.5 px-4 font-mono">
                   <div class="font-bold text-brand-gold">{{ c.phone }}</div>
+                  <div v-if="c.cccd" class="text-[10px] text-slate-400 font-mono">CCCD: {{ c.cccd }}</div>
                   <a
                     :href="`https://zalo.me/${cleanPhone(c.phone)}`"
                     target="_blank"
@@ -159,6 +161,15 @@
                 <td class="py-3.5 px-4">
                   <div>{{ c.company_name || '-' }}</div>
                   <div class="text-[10px] text-slate-400">MST: {{ c.tax_code || '-' }}</div>
+                  <button
+                    v-if="Array.isArray(c.documents) && c.documents.length > 0"
+                    @click="editCustomer(c)"
+                    class="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20 hover:bg-sky-500/20 cursor-pointer"
+                    title="Xem giấy tờ đính kèm"
+                  >
+                    <Paperclip class="w-2.5 h-2.5" />
+                    <span>{{ c.documents.length }} giấy tờ</span>
+                  </button>
                 </td>
 
                 <td class="py-3.5 px-4">
@@ -661,10 +672,10 @@
       class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
     >
       <div
-        class="relative w-full max-w-lg rounded-3xl border shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto"
+        class="relative w-full max-w-2xl rounded-3xl border shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto"
         :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
       >
-        <button @click="isModalOpen = false" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white cursor-pointer">
+        <button @click="closeCustomerModal" class="absolute top-4 right-4 p-1.5 text-slate-400 hover:text-white cursor-pointer">
           <X class="w-5 h-5" />
         </button>
 
@@ -764,6 +775,29 @@
             />
           </div>
 
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Email / Gmail</label>
+              <input
+                v-model="customerForm.email"
+                type="email"
+                placeholder="vd: khachhang@gmail.com"
+                class="w-full text-xs rounded-xl px-3 py-2 border"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white placeholder-slate-500' : 'bg-slate-50 border-slate-200'"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Số CCCD / CMND</label>
+              <input
+                v-model="customerForm.cccd"
+                type="text"
+                placeholder="vd: 079099xxxxxx"
+                class="w-full text-xs rounded-xl px-3 py-2 border font-mono"
+                :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white placeholder-slate-500' : 'bg-slate-50 border-slate-200'"
+              />
+            </div>
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-[11px] text-slate-400 mb-1">Công Ty</label>
@@ -785,10 +819,186 @@
             </div>
           </div>
 
+          <!-- Section: Giấy Tờ Đính Kèm (Upload / Ctrl+C / Ctrl+V) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-300">
+                <Paperclip class="w-3.5 h-3.5 text-brand-gold" />
+                <span>Giấy Tờ Đính Kèm (CCCD, GPKD, Ảnh / File)</span>
+              </label>
+              <span class="text-[10px] text-slate-400">
+                {{ existingDocuments.length + pendingFiles.length }} file
+              </span>
+            </div>
+
+            <!-- Drop & Paste Zone -->
+            <div
+              @click="triggerDocFileInput"
+              @dragover.prevent="isDraggingDoc = true"
+              @dragleave.prevent="isDraggingDoc = false"
+              @drop.prevent="handleDocDrop"
+              class="rounded-2xl border-2 border-dashed p-4 text-center cursor-pointer transition-all"
+              :class="isDraggingDoc
+                ? 'border-brand-gold bg-brand-gold/10'
+                : (isDarkMode ? 'border-[#2E3A47] bg-[#24303F]/40 hover:border-brand-gold/60' : 'border-slate-300 bg-slate-50 hover:border-brand-gold')"
+            >
+              <input
+                ref="docFileInput"
+                type="file"
+                multiple
+                accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
+                class="hidden"
+                @change="handleDocFileSelect"
+              />
+              <Upload class="w-5 h-5 mx-auto mb-1.5 text-brand-gold" />
+              <div class="text-xs font-bold" :class="isDarkMode ? 'text-slate-200' : 'text-slate-700'">
+                Bấm chọn file, kéo thả hoặc nhấn <kbd class="px-1.5 py-0.5 rounded bg-brand-gold/20 text-brand-gold font-mono text-[10px]">Ctrl + V</kbd> để dán ảnh
+              </div>
+              <div class="text-[10px] text-slate-400 mt-1">
+                Hỗ trợ JPG, PNG, WEBP, GIF, PDF, Word, Excel (tối đa 10MB/file) · Chọn ảnh & nhấn <kbd class="px-1 py-0.2 rounded bg-slate-500/20 font-mono text-[10px]">Ctrl + C</kbd> để sao chép
+              </div>
+            </div>
+
+            <!-- Attached & Pending Files Grid -->
+            <div
+              v-if="existingDocuments.length > 0 || pendingFiles.length > 0"
+              class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1"
+            >
+              <!-- Existing saved documents -->
+              <div
+                v-for="doc in existingDocuments"
+                :key="'existing-' + doc.id"
+                tabindex="0"
+                @click="selectedDocKey = 'existing-' + doc.id"
+                class="group relative rounded-xl border overflow-hidden transition-all focus:outline-none"
+                :class="[
+                  selectedDocKey === 'existing-' + doc.id
+                    ? 'border-brand-gold ring-1 ring-brand-gold'
+                    : (isDarkMode ? 'border-[#2E3A47] bg-[#24303F]' : 'border-slate-200 bg-slate-50')
+                ]"
+              >
+                <div
+                  class="aspect-[4/3] flex items-center justify-center overflow-hidden bg-black/20 cursor-pointer"
+                  @dblclick="previewDocument(doc, true)"
+                >
+                  <img
+                    v-if="isImageMime(doc.mime) && existingDocUrls[doc.id]"
+                    :src="existingDocUrls[doc.id]"
+                    :alt="doc.name"
+                    class="w-full h-full object-cover"
+                  />
+                  <div v-else class="flex flex-col items-center gap-1 text-slate-400 p-2">
+                    <FileText class="w-7 h-7 text-sky-400" />
+                    <span class="text-[9px] uppercase font-bold">{{ getFileExt(doc.name) }}</span>
+                  </div>
+                </div>
+                <div class="p-1.5 flex items-center justify-between gap-1">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-semibold truncate" :title="doc.name">{{ doc.name }}</div>
+                    <div class="text-[9px] text-slate-400">{{ formatFileSize(doc.size) }}</div>
+                  </div>
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      @click.stop="previewDocument(doc, true)"
+                      class="p-1 rounded hover:bg-white/10 text-slate-300 cursor-pointer"
+                      title="Xem / Tải xuống"
+                    >
+                      <Eye class="w-3 h-3" />
+                    </button>
+                    <button
+                      v-if="isImageMime(doc.mime)"
+                      type="button"
+                      @click.stop="copyDocImageToClipboard(existingDocUrls[doc.id], doc.name)"
+                      class="p-1 rounded hover:bg-white/10 text-sky-400 cursor-pointer"
+                      title="Sao chép ảnh (Ctrl+C)"
+                    >
+                      <Copy class="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      @click.stop="downloadExistingDocument(doc)"
+                      class="p-1 rounded hover:bg-white/10 text-emerald-400 cursor-pointer"
+                      title="Tải về"
+                    >
+                      <Download class="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      @click.stop="removeExistingDocument(doc)"
+                      class="p-1 rounded hover:bg-red-500/20 text-red-400 cursor-pointer"
+                      title="Xóa file"
+                    >
+                      <Trash2 class="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Newly staged (pending upload) documents -->
+              <div
+                v-for="(item, idx) in pendingFiles"
+                :key="'pending-' + item.uid"
+                tabindex="0"
+                @click="selectedDocKey = 'pending-' + item.uid"
+                class="group relative rounded-xl border overflow-hidden transition-all focus:outline-none"
+                :class="[
+                  selectedDocKey === 'pending-' + item.uid
+                    ? 'border-brand-gold ring-1 ring-brand-gold'
+                    : 'border-amber-500/40 bg-amber-500/5'
+                ]"
+              >
+                <span class="absolute top-1 left-1 z-10 px-1.5 py-0.2 rounded text-[8px] font-black uppercase bg-amber-500 text-slate-950">
+                  Mới
+                </span>
+                <div
+                  class="aspect-[4/3] flex items-center justify-center overflow-hidden bg-black/20 cursor-pointer"
+                  @dblclick="previewDocument(item, false)"
+                >
+                  <img
+                    v-if="item.isImage && item.previewUrl"
+                    :src="item.previewUrl"
+                    :alt="item.name"
+                    class="w-full h-full object-cover"
+                  />
+                  <div v-else class="flex flex-col items-center gap-1 text-slate-400 p-2">
+                    <FileText class="w-7 h-7 text-amber-400" />
+                    <span class="text-[9px] uppercase font-bold">{{ getFileExt(item.name) }}</span>
+                  </div>
+                </div>
+                <div class="p-1.5 flex items-center justify-between gap-1">
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-semibold truncate" :title="item.name">{{ item.name }}</div>
+                    <div class="text-[9px] text-slate-400">{{ formatFileSize(item.size) }}</div>
+                  </div>
+                  <div class="flex items-center gap-0.5 shrink-0">
+                    <button
+                      v-if="item.isImage"
+                      type="button"
+                      @click.stop="copyDocImageToClipboard(item.previewUrl, item.name)"
+                      class="p-1 rounded hover:bg-white/10 text-sky-400 cursor-pointer"
+                      title="Sao chép ảnh (Ctrl+C)"
+                    >
+                      <Copy class="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      @click.stop="removePendingFile(idx)"
+                      class="p-1 rounded hover:bg-red-500/20 text-red-400 cursor-pointer"
+                      title="Bỏ chọn"
+                    >
+                      <X class="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="pt-3 flex justify-end gap-2 border-t" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-100'">
             <button
               type="button"
-              @click="isModalOpen = false"
+              @click="closeCustomerModal"
               class="px-4 py-2 rounded-xl text-xs border cursor-pointer"
               :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-200'"
             >
@@ -796,19 +1006,55 @@
             </button>
             <button
               type="submit"
-              class="px-5 py-2 rounded-xl text-xs font-bold bg-brand-gold text-slate-950 hover:bg-amber-400 cursor-pointer"
+              :disabled="isSubmitting"
+              class="px-5 py-2 rounded-xl text-xs font-bold bg-brand-gold text-slate-950 hover:bg-amber-400 cursor-pointer disabled:opacity-60"
             >
-              Lưu Khách Hàng
+              {{ isSubmitting ? 'Đang lưu...' : 'Lưu Khách Hàng' }}
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- LIGHTBOX PREVIEW MODAL FOR DOCUMENTS -->
+    <div
+      v-if="previewDoc"
+      class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
+      @click.self="closePreviewDoc"
+    >
+      <div class="relative max-w-4xl w-full max-h-[90vh] flex flex-col rounded-2xl border overflow-hidden" :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'">
+        <div class="flex items-center justify-between px-4 py-3 border-b" :class="isDarkMode ? 'border-[#2E3A47]' : 'border-slate-200'">
+          <div class="text-xs font-bold truncate pr-4">{{ previewDoc.name }}</div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              v-if="previewDoc.isImage"
+              type="button"
+              @click="copyDocImageToClipboard(previewDoc.url, previewDoc.name)"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 cursor-pointer"
+            >
+              <Copy class="w-3.5 h-3.5" />
+              <span>Copy ảnh</span>
+            </button>
+            <button
+              type="button"
+              @click="closePreviewDoc"
+              class="p-1 text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X class="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+        <div class="flex-1 overflow-auto flex items-center justify-center p-4 bg-black/40">
+          <img v-if="previewDoc.isImage" :src="previewDoc.url" :alt="previewDoc.name" class="max-w-full max-h-[75vh] object-contain rounded-lg" />
+          <iframe v-else-if="previewDoc.mime === 'application/pdf'" :src="previewDoc.url" class="w-full h-[75vh] rounded-lg bg-white" />
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import {
   Users,
   UserPlus,
@@ -825,7 +1071,11 @@ import {
   Eye,
   Calendar,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Paperclip,
+  Upload,
+  FileText,
+  Download
 } from 'lucide-vue-next'
 import { api } from '../../../services/api'
 import { useAdminTheme } from '../../../composables/useAdminTheme'
@@ -845,10 +1095,13 @@ const careDays = ref(15)
 // Modal State
 const isModalOpen = ref(false)
 const isEditing = ref(false)
+const isSubmitting = ref(false)
 const editingId = ref(null)
 const customerForm = reactive({
   name: '',
   phone: '',
+  email: '',
+  cccd: '',
   address: '',
   company_name: '',
   tax_code: '',
@@ -856,6 +1109,16 @@ const customerForm = reactive({
   commission_rate: 0,
   commission_type: 'monthly'
 })
+
+// Documents upload / paste / copy state
+const docFileInput = ref(null)
+const isDraggingDoc = ref(false)
+const existingDocuments = ref([])
+const existingDocUrls = reactive({})
+const pendingFiles = ref([])
+const selectedDocKey = ref(null)
+const previewDoc = ref(null)
+let pendingUidCounter = 1
 
 // Tab 3: Commission Statement State
 const commissionMonth = ref(new Date().getMonth() + 1)
@@ -981,42 +1244,322 @@ Anh/chị vui lòng kiểm tra và gửi lại số tài khoản để In Ấn N
   })
 }
 
+function cleanupDocUrls() {
+  Object.values(existingDocUrls).forEach(url => {
+    if (url) URL.revokeObjectURL(url)
+  })
+  Object.keys(existingDocUrls).forEach(k => delete existingDocUrls[k])
+  pendingFiles.value.forEach(item => {
+    if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+  })
+  pendingFiles.value = []
+  selectedDocKey.value = null
+}
+
+function closeCustomerModal() {
+  isModalOpen.value = false
+  cleanupDocUrls()
+  existingDocuments.value = []
+}
+
+function closePreviewDoc() {
+  previewDoc.value = null
+}
+
 function openCreateModal() {
+  cleanupDocUrls()
   isEditing.value = false
   editingId.value = null
   customerForm.name = ''
   customerForm.phone = ''
+  customerForm.email = ''
+  customerForm.cccd = ''
   customerForm.address = ''
   customerForm.company_name = ''
   customerForm.tax_code = ''
   customerForm.tag = 'regular'
   customerForm.commission_rate = 0
   customerForm.commission_type = 'monthly'
+  existingDocuments.value = []
   isModalOpen.value = true
 }
 
 function editCustomer(c) {
+  cleanupDocUrls()
   isEditing.value = true
   editingId.value = c.id
   customerForm.name = c.name
   customerForm.phone = c.phone
+  customerForm.email = c.email || ''
+  customerForm.cccd = c.cccd || ''
   customerForm.address = c.address || ''
   customerForm.company_name = c.company_name || ''
   customerForm.tax_code = c.tax_code || ''
   customerForm.tag = c.tag || 'regular'
   customerForm.commission_rate = Number(c.commission_rate) || 0
   customerForm.commission_type = c.commission_type || 'monthly'
+  existingDocuments.value = Array.isArray(c.documents) ? [...c.documents] : []
   isModalOpen.value = true
+  loadExistingDocThumbnails(c.id, existingDocuments.value)
+}
+
+async function loadExistingDocThumbnails(customerId, docs) {
+  for (const doc of docs) {
+    if (!isImageMime(doc.mime) || existingDocUrls[doc.id]) continue
+    try {
+      const blob = await api.fetchErpCustomerDocumentBlob(customerId, doc.id, true)
+      if (!isModalOpen.value || editingId.value !== customerId) return
+      existingDocUrls[doc.id] = URL.createObjectURL(blob)
+    } catch {
+      // Ignore thumbnail error
+    }
+  }
+}
+
+function triggerDocFileInput() {
+  docFileInput.value?.click()
+}
+
+function addPendingFiles(fileList) {
+  const allowedExts = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx']
+  const maxBytes = 10 * 1024 * 1024
+  let added = 0
+  let skipped = 0
+
+  for (const rawFile of Array.from(fileList || [])) {
+    let file = rawFile
+    let ext = getFileExt(file.name)
+    if (!ext && file.type) {
+      const mimeMap = {
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+        'application/pdf': 'pdf'
+      }
+      ext = mimeMap[file.type] || ''
+      if (ext) {
+        const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+        file = new File([rawFile], `giay-to-${ts}.${ext}`, { type: file.type })
+      }
+    }
+
+    if (!allowedExts.includes(ext) || file.size > maxBytes) {
+      skipped++
+      continue
+    }
+
+    const isImage = isImageMime(file.type) || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)
+    pendingFiles.value.push({
+      uid: pendingUidCounter++,
+      file,
+      name: file.name || `giay-to.${ext}`,
+      size: file.size,
+      mime: file.type || (isImage ? `image/${ext === 'jpg' ? 'jpeg' : ext}` : 'application/octet-stream'),
+      isImage,
+      previewUrl: isImage ? URL.createObjectURL(file) : null
+    })
+    added++
+  }
+
+  if (added > 0) {
+    swalToast(`Đã thêm ${added} file giấy tờ`)
+  }
+  if (skipped > 0) {
+    swalError('Một số file bị bỏ qua', 'Chỉ nhận ảnh/PDF/Word/Excel và tối đa 10MB mỗi file.')
+  }
+}
+
+function handleDocFileSelect(event) {
+  addPendingFiles(event.target.files)
+  event.target.value = ''
+}
+
+function handleDocDrop(event) {
+  isDraggingDoc.value = false
+  if (event.dataTransfer?.files?.length) {
+    addPendingFiles(event.dataTransfer.files)
+  }
+}
+
+function removePendingFile(idx) {
+  const item = pendingFiles.value[idx]
+  if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl)
+  if (item && selectedDocKey.value === 'pending-' + item.uid) {
+    selectedDocKey.value = null
+  }
+  pendingFiles.value.splice(idx, 1)
+}
+
+async function removeExistingDocument(doc) {
+  const confirmed = await swalDelete(`giấy tờ [${doc.name}]`)
+  if (!confirmed) return
+  try {
+    await api.deleteErpCustomerDocument(editingId.value, doc.id)
+    if (existingDocUrls[doc.id]) {
+      URL.revokeObjectURL(existingDocUrls[doc.id])
+      delete existingDocUrls[doc.id]
+    }
+    existingDocuments.value = existingDocuments.value.filter(d => d.id !== doc.id)
+    swalToast('Đã xóa giấy tờ')
+    fetchCustomers()
+  } catch (err) {
+    swalError('Không thể xóa giấy tờ', err.message || 'Vui lòng thử lại')
+  }
+}
+
+async function downloadExistingDocument(doc) {
+  try {
+    const blob = await api.fetchErpCustomerDocumentBlob(editingId.value, doc.id, false)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = doc.name || 'giay-to'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch (err) {
+    swalError('Không thể tải file', err.message || 'Vui lòng kiểm tra quyền truy cập')
+  }
+}
+
+async function previewDocument(doc, isExisting) {
+  try {
+    if (isExisting) {
+      let url = existingDocUrls[doc.id]
+      const mime = doc.mime || ''
+      const isImg = isImageMime(mime)
+      if (!isImg && mime !== 'application/pdf') {
+        await downloadExistingDocument(doc)
+        return
+      }
+      if (!url) {
+        const blob = await api.fetchErpCustomerDocumentBlob(editingId.value, doc.id, true)
+        url = URL.createObjectURL(blob)
+        if (isImg) existingDocUrls[doc.id] = url
+      }
+      previewDoc.value = { name: doc.name, url, mime, isImage: isImg }
+    } else {
+      if (!doc.isImage && doc.mime !== 'application/pdf') return
+      const url = doc.previewUrl || URL.createObjectURL(doc.file)
+      previewDoc.value = { name: doc.name, url, mime: doc.mime, isImage: doc.isImage }
+    }
+  } catch (err) {
+    swalError('Không thể mở xem trước', err.message || 'Vui lòng thử lại')
+  }
+}
+
+async function copyDocImageToClipboard(imageUrl, name = 'ảnh') {
+  if (!imageUrl) {
+    swalToast('Ảnh đang tải, vui lòng thử lại sau giây lát')
+    return
+  }
+  try {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    await new Promise((resolve, reject) => {
+      img.onload = resolve
+      img.onerror = reject
+      img.src = imageUrl
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(img, 0, 0)
+    const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    if (!pngBlob) throw new Error('Không tạo được ảnh PNG')
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })])
+    swalToast(`Đã sao chép ảnh [${name}] (Ctrl+V để dán)`)
+  } catch {
+    swalError('Không thể sao chép ảnh', 'Trình duyệt không hỗ trợ copy ảnh trực tiếp hoặc cần HTTPS.')
+  }
+}
+
+function handleModalPaste(event) {
+  if (!isModalOpen.value) return
+  const items = event.clipboardData?.items
+  if (!items) return
+
+  const pastedFiles = []
+  for (const item of Array.from(items)) {
+    if (item.kind === 'file') {
+      const f = item.getAsFile()
+      if (f) pastedFiles.push(f)
+    }
+  }
+
+  if (pastedFiles.length > 0) {
+    event.preventDefault()
+    addPendingFiles(pastedFiles)
+  }
+}
+
+function handleModalCopy(event) {
+  if (!isModalOpen.value || !selectedDocKey.value) return
+  const activeTag = document.activeElement?.tagName?.toLowerCase()
+  if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select') return
+  if (window.getSelection()?.toString()) return
+
+  const key = selectedDocKey.value
+  if (key.startsWith('existing-')) {
+    const id = key.slice('existing-'.length)
+    const doc = existingDocuments.value.find(d => d.id === id)
+    if (doc && isImageMime(doc.mime) && existingDocUrls[doc.id]) {
+      event.preventDefault()
+      copyDocImageToClipboard(existingDocUrls[doc.id], doc.name)
+    }
+  } else if (key.startsWith('pending-')) {
+    const uid = Number(key.slice('pending-'.length))
+    const item = pendingFiles.value.find(p => p.uid === uid)
+    if (item && item.isImage && item.previewUrl) {
+      event.preventDefault()
+      copyDocImageToClipboard(item.previewUrl, item.name)
+    }
+  }
+}
+
+function isImageMime(mime) {
+  return typeof mime === 'string' && mime.startsWith('image/')
+}
+
+function getFileExt(name) {
+  const parts = String(name || '').split('.')
+  return parts.length > 1 ? parts.pop().toLowerCase() : ''
+}
+
+function formatFileSize(bytes) {
+  const n = Number(bytes) || 0
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
 }
 
 async function submitCustomer() {
+  if (isSubmitting.value) return
+  isSubmitting.value = true
   try {
     if (isEditing.value) {
-      await api.updateErpCustomer(editingId.value, customerForm)
+      await api.updateErpCustomer(editingId.value, { ...customerForm })
+      if (pendingFiles.value.length > 0) {
+        const fd = new FormData()
+        pendingFiles.value.forEach(item => fd.append('documents[]', item.file))
+        await api.uploadErpCustomerDocuments(editingId.value, fd)
+      }
+    } else if (pendingFiles.value.length > 0) {
+      const fd = new FormData()
+      Object.entries(customerForm).forEach(([k, v]) => {
+        if (v !== null && v !== undefined && v !== '') {
+          fd.append(k, v)
+        }
+      })
+      pendingFiles.value.forEach(item => fd.append('documents[]', item.file))
+      await api.createErpCustomer(fd)
     } else {
-      await api.createErpCustomer(customerForm)
+      await api.createErpCustomer({ ...customerForm })
     }
-    isModalOpen.value = false
+    closeCustomerModal()
     swalToast('Đã lưu thông tin khách hàng')
     fetchCustomers()
     if (activeTab.value === 'commission') {
@@ -1024,6 +1567,8 @@ async function submitCustomer() {
     }
   } catch (err) {
     swalError('Lỗi khi lưu khách hàng', err.message || 'Không thể lưu')
+  } finally {
+    isSubmitting.value = false
   }
 }
 
@@ -1081,5 +1626,13 @@ function getTagBadge(tag) {
 onMounted(() => {
   fetchCustomers()
   fetchCareList()
+  window.addEventListener('paste', handleModalPaste)
+  window.addEventListener('copy', handleModalCopy)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('paste', handleModalPaste)
+  window.removeEventListener('copy', handleModalCopy)
+  cleanupDocUrls()
 })
 </script>

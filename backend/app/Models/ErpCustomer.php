@@ -15,6 +15,7 @@ class ErpCustomer extends Model
         'name',
         'phone',
         'email',
+        'cccd',
         'address',
         'company_name',
         'tax_code',
@@ -22,12 +23,14 @@ class ErpCustomer extends Model
         'commission_rate',
         'commission_type',
         'notes',
+        'documents',
     ];
 
     protected function casts(): array
     {
         return [
             'commission_rate' => 'float',
+            'documents' => 'array',
         ];
     }
 

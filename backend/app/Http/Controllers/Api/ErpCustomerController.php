@@ -7,9 +7,15 @@ use App\Models\ErpCustomer;
 use App\Models\ErpOrder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ErpCustomerController extends Controller
 {
+    private const ALLOWED_DOC_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'];
+
+    private const INLINE_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
+
     public function index(Request $request)
     {
         $query = ErpCustomer::query();
@@ -19,6 +25,8 @@ class ErpCustomerController extends Controller
             $query->where(function ($q) use ($s) {
                 $q->where('name', 'like', "%{$s}%")
                   ->orWhere('phone', 'like', "%{$s}%")
+                  ->orWhere('email', 'like', "%{$s}%")
+                  ->orWhere('cccd', 'like', "%{$s}%")
                   ->orWhere('company_name', 'like', "%{$s}%");
             });
         }
@@ -108,6 +116,7 @@ class ErpCustomerController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'required|string|max:50|unique:erp_customers,phone',
             'email' => 'nullable|email|max:255',
+            'cccd' => 'nullable|string|max:50',
             'address' => 'nullable|string',
             'company_name' => 'nullable|string|max:255',
             'tax_code' => 'nullable|string|max:100',
@@ -115,14 +124,28 @@ class ErpCustomerController extends Controller
             'commission_rate' => 'nullable|numeric|min:0|max:100',
             'commission_type' => 'nullable|string|in:monthly,per_order',
             'notes' => 'nullable|string',
+            'documents' => 'nullable|array|max:20',
+            'documents.*' => 'file|max:10240|mimes:' . implode(',', self::ALLOWED_DOC_EXTENSIONS),
+        ], [
+            'documents.*.mimes' => 'Giấy tờ chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF), PDF, Word hoặc Excel.',
+            'documents.*.max' => 'Mỗi file giấy tờ không được vượt quá 10MB.',
         ]);
 
+        $files = $request->file('documents', []);
+        unset($validated['documents']);
+
         $customer = ErpCustomer::create($validated);
+
+        if (!empty($files)) {
+            $stored = $this->storeDocumentFiles($customer, is_array($files) ? $files : [$files]);
+            $customer->documents = $stored;
+            $customer->save();
+        }
 
         return response()->json([
             'status' => 'success',
             'message' => 'Đã thêm khách hàng thành công',
-            'data' => $customer
+            'data' => $customer->fresh(),
         ], 201);
     }
 
@@ -146,6 +169,7 @@ class ErpCustomerController extends Controller
             'name' => 'sometimes|required|string|max:255',
             'phone' => ['sometimes','required','string','max:50', \Illuminate\Validation\Rule::unique('erp_customers','phone')->ignore($customer->id)],
             'email' => 'nullable|email|max:255',
+            'cccd' => 'nullable|string|max:50',
             'address' => 'nullable|string',
             'company_name' => 'nullable|string|max:255',
             'tax_code' => 'nullable|string|max:100',
@@ -164,9 +188,135 @@ class ErpCustomerController extends Controller
         ]);
     }
 
+    public function uploadDocuments(Request $request, $id)
+    {
+        $customer = ErpCustomer::findOrFail($id);
+
+        $request->validate([
+            'documents' => 'required|array|min:1|max:20',
+            'documents.*' => 'file|max:10240|mimes:' . implode(',', self::ALLOWED_DOC_EXTENSIONS),
+        ], [
+            'documents.required' => 'Vui lòng chọn hoặc dán ít nhất 1 file/hình ảnh.',
+            'documents.*.mimes' => 'Giấy tờ chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF), PDF, Word hoặc Excel.',
+            'documents.*.max' => 'Mỗi file giấy tờ không được vượt quá 10MB.',
+        ]);
+
+        $files = $request->file('documents', []);
+        $existing = is_array($customer->documents) ? $customer->documents : [];
+
+        if (count($existing) + count($files) > 30) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Mỗi khách hàng tối đa 30 file giấy tờ.',
+            ], 422);
+        }
+
+        $newDocs = $this->storeDocumentFiles($customer, $files);
+        $customer->documents = array_values(array_merge($existing, $newDocs));
+        $customer->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Đã tải lên ' . count($newDocs) . ' giấy tờ',
+            'data' => $customer->documents,
+        ]);
+    }
+
+    public function downloadDocument(Request $request, $id, $docId)
+    {
+        $customer = ErpCustomer::findOrFail($id);
+        $docs = is_array($customer->documents) ? $customer->documents : [];
+        $doc = collect($docs)->firstWhere('id', $docId);
+        abort_unless($doc && !empty($doc['path']), 404);
+
+        $path = (string) $doc['path'];
+        abort_unless(preg_match('~\Acustomers/\d+/[A-Za-z0-9_-]+\.[A-Za-z0-9]+\z~D', $path), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        $name = preg_replace('/[\x00-\x1f\x7f\/\\\\"]/', '_', $doc['name'] ?? basename($path));
+        $mime = $doc['mime'] ?? 'application/octet-stream';
+        $inline = $request->boolean('inline') && in_array($mime, self::INLINE_IMAGE_MIMES, true);
+
+        if ($inline) {
+            return Storage::disk('local')->response($path, $name, [
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Type' => $mime,
+            ], 'inline');
+        }
+
+        return Storage::disk('local')->download($path, $name, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Type' => 'application/octet-stream',
+        ]);
+    }
+
+    public function deleteDocument($id, $docId)
+    {
+        $customer = ErpCustomer::findOrFail($id);
+        $docs = is_array($customer->documents) ? $customer->documents : [];
+        $target = collect($docs)->firstWhere('id', $docId);
+        abort_unless($target, 404);
+
+        $path = (string) ($target['path'] ?? '');
+        if ($path && preg_match('~\Acustomers/\d+/[A-Za-z0-9_-]+\.[A-Za-z0-9]+\z~D', $path)) {
+            Storage::disk('local')->delete($path);
+        }
+
+        $remaining = array_values(array_filter($docs, fn ($d) => ($d['id'] ?? null) !== $docId));
+        $customer->documents = $remaining;
+        $customer->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Đã xóa giấy tờ',
+            'data' => $customer->documents,
+        ]);
+    }
+
+    private function storeDocumentFiles(ErpCustomer $customer, array $files): array
+    {
+        $stored = [];
+        $folder = 'customers/' . $customer->id;
+
+        foreach ($files as $file) {
+            $ext = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'bin');
+            if (!in_array($ext, self::ALLOWED_DOC_EXTENSIONS, true)) {
+                abort(422, 'Định dạng file không được phép vì lý do bảo mật.');
+            }
+
+            $docId = (string) Str::uuid();
+            $filename = $docId . '.' . $ext;
+            $path = $file->storeAs($folder, $filename, 'local');
+            abort_unless($path, 500, 'Không thể lưu file giấy tờ.');
+
+            $originalName = $file->getClientOriginalName();
+            if (empty($originalName)) {
+                $originalName = 'giay-to-' . date('Ymd-His') . '.' . $ext;
+            }
+
+            $stored[] = [
+                'id' => $docId,
+                'name' => $originalName,
+                'path' => $path,
+                'mime' => $file->getMimeType() ?: 'application/octet-stream',
+                'size' => (int) $file->getSize(),
+                'uploaded_at' => now()->toIso8601String(),
+            ];
+        }
+
+        return $stored;
+    }
+
     public function destroy($id)
     {
         $customer = ErpCustomer::findOrFail($id);
+
+        if (is_array($customer->documents) && !empty($customer->documents)) {
+            Storage::disk('local')->deleteDirectory('customers/' . $customer->id);
+        }
+
         $customer->delete();
 
         return response()->json([

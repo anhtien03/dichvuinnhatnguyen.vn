@@ -137,6 +137,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/admin/erp/customers/{id}', [ErpCustomerController::class, 'show'])->middleware('permission:clients.view');
         Route::put('/admin/erp/customers/{id}', [ErpCustomerController::class, 'update'])->middleware('permission:clients.manage');
         Route::delete('/admin/erp/customers/{id}', [ErpCustomerController::class, 'destroy'])->middleware('permission:clients.delete');
+        Route::post('/admin/erp/customers/{id}/documents', [ErpCustomerController::class, 'uploadDocuments'])->middleware('permission:clients.manage');
+        Route::get('/admin/erp/customers/{id}/documents/{docId}', [ErpCustomerController::class, 'downloadDocument'])->middleware('permission:clients.view');
+        Route::delete('/admin/erp/customers/{id}/documents/{docId}', [ErpCustomerController::class, 'deleteDocument'])->middleware('permission:clients.manage');
         Route::post('/admin/erp/customers/import', [ErpCustomerController::class, 'import'])->middleware('permission:clients.manage');
 
         // ERP - Suppliers & Debt

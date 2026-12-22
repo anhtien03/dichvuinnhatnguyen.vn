@@ -446,6 +446,18 @@ if (typeof performance !== 'undefined' && typeof performance.getEntriesByType ==
       },
       updateErpCustomer: (id, data) => apiRequest(`/admin/erp/customers/${id}`, { method: 'PUT', body: data }),
       deleteErpCustomer: (id) => apiRequest(`/admin/erp/customers/${id}`, { method: 'DELETE' }),
+      uploadErpCustomerDocuments: (id, formData) => apiRequest(`/admin/erp/customers/${id}/documents`, { method: 'POST', body: formData }),
+      deleteErpCustomerDocument: (id, docId) => apiRequest(`/admin/erp/customers/${id}/documents/${encodeURIComponent(docId)}`, { method: 'DELETE' }),
+      fetchErpCustomerDocumentBlob: async (id, docId, inline = false) => {
+        const token = getAdminToken()
+        const qs = inline ? '?inline=1' : ''
+        const res = await fetch(`${API_BASE}/admin/erp/customers/${encodeURIComponent(id)}/documents/${encodeURIComponent(docId)}${qs}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: 'no-store'
+        })
+        if (!res.ok) throw new Error('Không thể tải file giấy tờ')
+        return await res.blob()
+      },
       importErpCustomers: (customers) => apiRequest('/admin/erp/customers/import', { method: 'POST', body: { customers } }),
 
       // ERP - Suppliers & Debt
