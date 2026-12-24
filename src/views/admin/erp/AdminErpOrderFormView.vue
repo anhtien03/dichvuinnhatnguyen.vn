@@ -449,13 +449,10 @@
               </div>
 
               <div class="sm:col-span-12">
-                <label class="block text-[11px] font-bold text-slate-400 mb-1">Quy Cách & Yêu Cầu Kỹ Thuật (Chất liệu, Kích thước, Cán màng, Bế nẹp...)</label>
-                <input
+                <SpecsTextarea
                   v-model="item.specifications"
-                  type="text"
-                  placeholder="VD: Giấy C300 cán màng mờ 2 mặt, bế bo 4 góc, dán keo nắp sẵn..."
-                  class="w-full text-xs rounded-lg px-3 py-2 border"
-                  :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
+                  :is-dark-mode="isDarkMode"
+                  :textarea-class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white placeholder-slate-500' : 'bg-white border-slate-200 text-slate-800 placeholder-slate-400'"
                 />
               </div>
             </div>
@@ -833,6 +830,7 @@ import {
   Calendar
 } from 'lucide-vue-next'
 import { api } from '../../../services/api'
+import SpecsTextarea from '../../../components/admin/erp/SpecsTextarea.vue'
 import { useAdminTheme } from '../../../composables/useAdminTheme'
 import { swalToast, swalSuccess, swalError, swalWarning } from '../../../utils/swal'
 
