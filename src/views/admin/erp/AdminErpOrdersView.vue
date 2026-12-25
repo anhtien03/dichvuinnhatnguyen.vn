@@ -536,6 +536,7 @@
                       v-model.number="item.unit_price"
                       @input="onUnitPriceChange(item)"
                       type="number"
+                      step="any"
                       min="0"
                       class="w-full text-xs rounded-lg px-2.5 py-1.5 border text-right font-bold text-amber-400"
                       :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47]' : 'bg-slate-50 border-slate-200'"
@@ -579,6 +580,7 @@
                       v-model.number="item.cost_price"
                       @input="onCostPriceChange(item)"
                       type="number"
+                      step="any"
                       min="0"
                       class="w-full text-xs rounded-lg px-2.5 py-1.5 border text-right"
                       :class="isDarkMode ? 'bg-[#24303F] border-[#2E3A47] text-white' : 'bg-slate-50 border-slate-200'"
@@ -1333,19 +1335,23 @@ function recalculate() {
 }
 
 // 2-Way Sync between Unit Price and Line Total
+function round2(num) {
+  return Math.round((Number(num) || 0) * 100) / 100
+}
+
 function onQtyChange(item) {
   const qty = Number(item.quantity) || 0
   if (qty > 0) {
     if (item.unit_price > 0) {
       item.line_total = Math.round(qty * Number(item.unit_price))
     } else if (item.line_total > 0) {
-      item.unit_price = Math.round(Number(item.line_total) / qty)
+      item.unit_price = round2(Number(item.line_total) / qty)
     }
 
     if (item.cost_price > 0) {
       item.cost_total = Math.round(qty * Number(item.cost_price))
     } else if (item.cost_total > 0) {
-      item.cost_price = Math.round(Number(item.cost_total) / qty)
+      item.cost_price = round2(Number(item.cost_total) / qty)
     }
   }
 }
@@ -1360,7 +1366,7 @@ function onLineTotalChange(item) {
   const qty = Number(item.quantity) || 0
   const lineTotal = Number(item.line_total) || 0
   if (qty > 0) {
-    item.unit_price = Math.round(lineTotal / qty)
+    item.unit_price = round2(lineTotal / qty)
   }
 }
 
@@ -1374,7 +1380,7 @@ function onCostTotalChange(item) {
   const qty = Number(item.quantity) || 0
   const cTotal = Number(item.cost_total) || 0
   if (qty > 0) {
-    item.cost_price = Math.round(cTotal / qty)
+    item.cost_price = round2(cTotal / qty)
   }
 }
 

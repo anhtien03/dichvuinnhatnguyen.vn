@@ -364,10 +364,12 @@
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-amber-500 mb-1">Đơn Giá Bán (₫)</label>
                 <input
-                  :value="formatInput(item.unit_price)"
-                  @input="handleMoneyInput($event, item, 'unit_price', onUnitPriceChange)"
+                  :value="getDecimalDisplayValue(idx, 'unit_price', item.unit_price)"
+                  @focus="onDecimalFocus(idx, 'unit_price', item.unit_price)"
+                  @input="handleDecimalMoneyInput($event, idx, item, 'unit_price', onUnitPriceChange)"
+                  @blur="onDecimalBlur(idx, 'unit_price')"
                   type="text"
-                  inputmode="numeric"
+                  inputmode="decimal"
                   placeholder="0"
                   class="w-full text-xs rounded-lg px-3 py-2 border text-right font-bold text-amber-400"
                   :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47]' : 'bg-white border-slate-200'"
@@ -408,10 +410,12 @@
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-bold text-slate-400 mb-1">Đơn Giá Vốn Xưởng</label>
                 <input
-                  :value="formatInput(item.cost_price)"
-                  @input="handleMoneyInput($event, item, 'cost_price', onCostPriceChange)"
+                  :value="getDecimalDisplayValue(idx, 'cost_price', item.cost_price)"
+                  @focus="onDecimalFocus(idx, 'cost_price', item.cost_price)"
+                  @input="handleDecimalMoneyInput($event, idx, item, 'cost_price', onCostPriceChange)"
+                  @blur="onDecimalBlur(idx, 'cost_price')"
                   type="text"
-                  inputmode="numeric"
+                  inputmode="decimal"
                   placeholder="0"
                   class="w-full text-xs rounded-lg px-3 py-2 border text-right"
                   :class="isDarkMode ? 'bg-[#1C2434] border-[#2E3A47] text-white' : 'bg-white border-slate-200 text-slate-800'"
@@ -1027,19 +1031,23 @@ watch(() => calculated.value.subtotal, (newSubtotal) => {
 })
 
 // 2-Way Sync between Unit Price and Line Total
+function round2(num) {
+  return Math.round((Number(num) || 0) * 100) / 100
+}
+
 function onQtyChange(item) {
   const qty = Number(item.quantity) || 0
   if (qty > 0) {
     if (item.unit_price > 0) {
       item.line_total = Math.round(qty * Number(item.unit_price))
     } else if (item.line_total > 0) {
-      item.unit_price = Math.round(Number(item.line_total) / qty)
+      item.unit_price = round2(Number(item.line_total) / qty)
     }
 
     if (item.cost_price > 0) {
       item.cost_total = Math.round(qty * Number(item.cost_price))
     } else if (item.cost_total > 0) {
-      item.cost_price = Math.round(Number(item.cost_total) / qty)
+      item.cost_price = round2(Number(item.cost_total) / qty)
     }
   }
 }
@@ -1054,7 +1062,7 @@ function onLineTotalChange(item) {
   const qty = Number(item.quantity) || 0
   const lineTotal = Number(item.line_total) || 0
   if (qty > 0) {
-    item.unit_price = Math.round(lineTotal / qty)
+    item.unit_price = round2(lineTotal / qty)
   }
 }
 
@@ -1068,7 +1076,72 @@ function onCostTotalChange(item) {
   const qty = Number(item.quantity) || 0
   const cTotal = Number(item.cost_total) || 0
   if (qty > 0) {
-    item.cost_price = Math.round(cTotal / qty)
+    item.cost_price = round2(cTotal / qty)
+  }
+}
+
+// Decimal Money Input Helpers (e.g. 273,3 or 1.250,5)
+const activeDecimalKey = ref(null)
+const activeDecimalDraft = ref('')
+
+function formatDecimalInput(val) {
+  if (val === null || val === undefined || val === 0 || val === '') return ''
+  const num = Number(val)
+  if (!Number.isFinite(num) || num === 0) return ''
+  return new Intl.NumberFormat('vi-VN', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  }).format(num)
+}
+
+function parseDecimalInput(str) {
+  if (!str) return 0
+  let s = String(str).trim().replace(/\s+/g, '')
+  if (!s) return 0
+  if (s.includes(',')) {
+    // Vietnamese style: dots are thousand separators, comma is decimal separator
+    s = s.replace(/\./g, '').replace(',', '.')
+  } else {
+    // Single dot with 1-2 digits after it (e.g. 273.3) is treated as decimal
+    const parts = s.split('.')
+    if (parts.length === 2 && parts[1].length <= 2) {
+      // keep dot as decimal separator
+    } else {
+      s = s.replace(/\./g, '')
+    }
+  }
+  s = s.replace(/[^\d.]/g, '')
+  const parsed = parseFloat(s)
+  return Number.isFinite(parsed) ? round2(parsed) : 0
+}
+
+function getDecimalDisplayValue(idx, fieldKey, val) {
+  const key = `${idx}-${fieldKey}`
+  return activeDecimalKey.value === key ? activeDecimalDraft.value : formatDecimalInput(val)
+}
+
+function onDecimalFocus(idx, fieldKey, val) {
+  activeDecimalKey.value = `${idx}-${fieldKey}`
+  activeDecimalDraft.value = val ? String(val).replace('.', ',') : ''
+}
+
+function handleDecimalMoneyInput(e, idx, targetObj, fieldKey, callback) {
+  const rawText = String(e.target.value || '').replace(/[^\d.,]/g, '')
+  activeDecimalKey.value = `${idx}-${fieldKey}`
+  activeDecimalDraft.value = rawText
+  if (rawText !== e.target.value) {
+    e.target.value = rawText
+  }
+  targetObj[fieldKey] = parseDecimalInput(rawText)
+  if (callback && typeof callback === 'function') {
+    callback(targetObj)
+  }
+}
+
+function onDecimalBlur(idx, fieldKey) {
+  if (activeDecimalKey.value === `${idx}-${fieldKey}`) {
+    activeDecimalKey.value = null
+    activeDecimalDraft.value = ''
   }
 }
 
