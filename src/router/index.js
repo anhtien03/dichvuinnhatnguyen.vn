@@ -129,6 +129,12 @@ const router = createRouter({
           component: () => import('../views/admin/AdminStickerPrintView.vue'),
           meta: { title: 'Tính Giá Tem Nhãn Decal', requiresAuth: true }
         },
+        {
+          path: 'tinh-gia-catalog',
+          name: 'admin-catalog-print',
+          component: () => import('../views/admin/AdminCatalogPrintView.vue'),
+          meta: { title: 'Tính Giá Catalog / Brochure', requiresAuth: true }
+        },
         // ERP Modules
         {
           path: 'orders',
